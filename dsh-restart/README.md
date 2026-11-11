@@ -24,14 +24,19 @@ DSH Web 的「服务与重启」插件：在设置页里安全地重启 `dsh web
 
 ### 1. 把包装进 profile
 
+在 DSH 会话里用插件管理器（推荐，会同时处理依赖和 bundle 列表）：
+
+```text
+plugin_manager action=install_bundle target=/path/to/dsh-plugins/dsh-restart
+```
+
+或者用命令行安装（改代码不必重装，但只会维护依赖，**不会自动把包加进 bundle 列表**）：
+
 ```bash
-# 本地目录安装（改代码不必重装）
 dsh plugin --profile web add /path/to/dsh-plugins/dsh-restart
 ```
 
-`dsh plugin` 只会维护依赖，**不会自动把包加进 bundle 列表**。
-
-### 2. 加进 profile 的 bundle 列表
+### 2. 加进 profile 的 bundle 列表（用插件管理器装的可跳过）
 
 编辑 `$DSH_PROFILE_DIR/package.json`（一般是 `~/.dsh/profiles/web/package.json`），把
 `dsh-restart` 加到 `dsh.profile.bundles`：
