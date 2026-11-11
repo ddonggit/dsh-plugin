@@ -19,14 +19,14 @@
 ### DSH Web / 其他服务器
 
 ```bash
-dsh plugin --profile web add /opt/dsh-plugins/dsh-penpot
+dsh plugin --profile web add /path/to/dsh-penpot
 ```
 
-确认 `~/.dsh/profiles/web/package.json` 的 `dsh.profile.bundles` 里有 `dsh-penpot`，然后重启 `dsh web`。
+确认 `$DSH_HOME/profiles/web/package.json` 的 `dsh.profile.bundles` 里有 `dsh-penpot`，然后重启 `dsh web`。
 
 ### DSH 桌面端（PC）
 
-1. 先把本仓库打包成 `dsh-penpot-0.1.0.tgz`（见「开发/测试」），或直接使用整个插件目录。
+1. 先把本仓库打包成 tgz（见「开发/测试」），或直接使用整个插件目录。
 2. 打开 DSH 桌面端 → **设置 → 插件 → 本地安装 / 从文件安装**，选择 tgz 或插件目录。
 3. 启用 `dsh-penpot`，然后**完全退出并重开** DSH 桌面端。
 4. 在桌面端左侧栏点「设计」，点「启动 Penpot」。首次会拉镜像，1–3 分钟。
@@ -141,10 +141,10 @@ Penpot 是 **RGB** 工作流，没有原生 CMYK/专色，也没有专业印前�
 ## 开发/测试
 
 ```bash
-cd /opt/dsh-plugins/dsh-penpot
+cd /path/to/dsh-plugins/dsh-penpot
 node --check client.js
 node --test test/*.test.js
-npm pack --pack-destination /opt/dsh-plugins/out
+npm pack --pack-destination ./out
 ```
 
-打包会生成 `dsh-penpot-0.1.0.tgz`，DSH 桌面端可「从文件安装」。纯函数单测覆盖配置校验、跨平台路径、Compose 渲染、密钥保留/脱敏、设置文件原子写入；Docker、Penpot 页面和 MCP 需要在实际宿主机启动后验证。**Windows/macOS 桌面端的 Docker 行为尚未在真机验证**，首次安装请按上面的端口/文件共享检查。
+打包会生成 `dsh-penpot-<版本>.tgz`，DSH 桌面端可「从文件安装」。纯函数单测覆盖配置校验、跨平台路径、Compose 渲染、密钥保留/脱敏、设置文件原子写入；Docker、Penpot 页面和 MCP 需要在实际宿主机启动后验证。**Windows/macOS 桌面端的 Docker 行为尚未在真机验证**，首次安装请按上面的端口/文件共享检查。

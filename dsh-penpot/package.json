@@ -1,6 +1,6 @@
 {
   "name": "dsh-penpot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "在 DSH 里安装、启动并操作 Penpot：独立端口 3300、管理面板、MCP 与可编辑海报技能。",

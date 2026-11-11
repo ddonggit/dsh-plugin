@@ -44,6 +44,14 @@ export function run(command, args, options = {}) {
     })
     child.on('error', (error) => {
       clearTimeout(timer)
+      if (error?.code === 'ENOENT') {
+        reject(
+          new Error(
+            '没有找到 Docker。请先安装 Docker Desktop（Windows / macOS）或 Docker Engine（Linux），装好并启动后重启 DSH。',
+          ),
+        )
+        return
+      }
       reject(error)
     })
     child.on('close', (code) => {
