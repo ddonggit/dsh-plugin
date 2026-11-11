@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- 修复长请求被误杀：代理原本用 `proxy.connectTimeoutMs`（默认 10 秒）同时充当"连接超时"和"等待响应超时"，连上后只要上游 10 秒没吐第一个字节就被销毁并返回 502。`/compact` 要等模型摘要，几十秒内没有任何字节，因此必然 502（前端表现为 `This operation was aborted`）。现在连接超时只管握手，连上后改用新增的 `proxy.responseTimeoutMs`（默认 `0`，不限），客户端断开时仍由原有 `res` close 逻辑清理上游请求。
+
 ## 0.3.1
 
 - 安全修复：`?next=` 在 URL 归一化后再校验一次 pathname，堵住 `/a/..//evil.com` 这类绕过（归一化后会变成协议相对地址 `//evil.com`）造成的开放重定向。

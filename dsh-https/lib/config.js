@@ -38,9 +38,9 @@ export const DEFAULT_CONFIG = Object.freeze({
       endpoint: 'https://dnspod.tencentcloudapi.com',
     },
   },
-  proxy: { keepAlive: true, connectTimeoutMs: 10000, maxConnections: 512, addSecureCookie: true },
-  // Login gate. Off by default so an existing proxy setup keeps working; the
-  // deployment on this host turns it on explicitly in the profile patch.
+  proxy: { keepAlive: true, connectTimeoutMs: 10000, responseTimeoutMs: 0, maxConnections: 512, addSecureCookie: true },
+  // Login gate. Off by default so an existing proxy setup keeps working; a
+  // deployment that wants a password turns it on in the profile patch.
   auth: {
     enabled: false,
     sessionMaxAgeDays: 30,
@@ -251,6 +251,7 @@ export function normalizeConfig(raw = {}, options = {}) {
   const proxy = {
     keepAlive: boolean(proxyRaw.keepAlive, true),
     connectTimeoutMs: integer(proxyRaw.connectTimeoutMs, 10000, 1000, 120000, 'proxy.connectTimeoutMs', errors),
+    responseTimeoutMs: integer(proxyRaw.responseTimeoutMs, 0, 0, 3_600_000, 'proxy.responseTimeoutMs', errors),
     maxConnections: integer(proxyRaw.maxConnections, 512, 16, 10000, 'proxy.maxConnections', errors),
     addSecureCookie: boolean(proxyRaw.addSecureCookie, true),
   };

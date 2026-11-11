@@ -52,7 +52,7 @@ plugin_manager action=install_bundle target=/path/to/dsh-https
 dsh plugin --profile web add /path/to/dsh-https
 ```
 
-`link:` 安装适合本地开发；发布时把目录打包或推到 npm，再把路径换成包名。
+`link:` 安装适合本地开发；发布时把目录打包或推到 npm，再把路径换成包名。第一次安装需要联网下载两个依赖（`@peculiar/x509`、`acme-client`）；离线环境请先在能联网的机器上 `npm pack`，再用生成的 tarball 安装。
 
 ### 卸载
 
@@ -73,10 +73,11 @@ dsh plugin --profile web remove dsh-https
 **并存模式（默认，本地 CA）**
 
 1. 安装并启动 DSH Web。
-2. 浏览器打开 `https://<主机>:3088/dsh-https/`。
+2. 浏览器打开 `https://<主机>:3088/dsh-https/`。第一次会看到“连接不是私密连接”之类的警告：这是本地 CA 还没安装，点“高级 → 继续访问”即可。
 3. 下载 `dsh-local-ca.crt`，安装为受信任的根证书（页面里有各系统步骤）。
 4. 用 `https://<主机>:3088/` 打开 DSH。没开鉴权时首次仍需带 `?token=...` 完成核心登录；开了鉴权就先输口令，核心 Cookie 由插件自动换取。
 
+> 默认监听 `0.0.0.0` 且不设密码，同一网络里的人都能打开。只在本机用就把 `listen.host` 改成 `127.0.0.1`；要给局域网用，先打开「访问密码」。
 > 本地 CA 的私钥在 `$DSH_HOME/https/local-ca/ca.key.pem`，权限 `0600`。只在你信任的设备上安装这个 CA。
 
 **唯一入口模式（复用已有证书，适合已经上线的实例）**
@@ -95,16 +96,16 @@ dsh plugin --profile web remove dsh-https
 | 2. 插件监听 | `listen.host` / `listen.port` = 原来对外监听的地址与端口。云主机上要填云 NAT / EIP 指向的那张网卡的地址，**对外监听不能用 `127.0.0.1`** |
 | 3. DSH 本体 | 启动参数改成 `--host 127.0.0.1 --port <另一个端口>`，**删掉** `--tls-cert/--tls-key`，**保留** `--public-url https://<域名>:<对外端口>/` 与 `--trusted-host <域名>`（否则核心的 Host 栅栏和认证 URL 会错） |
 | 4. 端口约束 | `listen.port` 必须不等于 `upstream.port`（配置校验会直接拒绝相同端口） |
-| 5. 证书续期 | 外部工具（acme.sh / certbot）续期后插件最多 `watchIntervalSec` 秒热加载；此时应停用「证书一变就重启 DSH」的定时器（本机是自建的 `/root/.dsh/bin/dsh-web-cert-check.timer`） |
+| 5. 证书续期 | 外部工具（acme.sh / certbot）续期后插件最多 `watchIntervalSec` 秒热加载；如果之前自己做过「证书一变就重启 DSH」的定时器，记得停用，插件会自己换证书 |
 | 6. 登录鉴权 | `auth.enabled: true`，并按「[登录鉴权](#登录鉴权)」预置口令 |
-| 7. 收尾 | 确认上游端口只监听回环（`ss -ltnp \| grep <upstream.port>` 只见 `127.0.0.1`），每台设备用口令登录一次 |
+| 7. 收尾 | 确认上游端口只监听回环（Linux 用 `ss -ltnp`、macOS 用 `lsof -iTCP:<upstream.port> -sTCP:LISTEN`、Windows 用 `netstat -ano \| findstr :<upstream.port>`，都应只见 `127.0.0.1`），每台设备用口令登录一次 |
 
 注意：
 
 - 迁移后 **DNS、云安全组、NAT 都不用改**：插件听的是原来那个地址和端口。
 - **令牌 URL 不再能绕过口令**：`dsh web` 打印的 `?token=...` 会被先引到登录页。
 - 回退：把启动参数改回带 `--tls-cert/--tls-key` 的原样，并把 `dsh-https` 从 profile 依赖和 `dsh.profile.bundles` 里移除后重启；只想临时恢复"无口令"，把 `auth.enabled` 改成 `false` 即可。
-- 改拓扑属于宿主半改动，**必须重启 DSH Web 才生效**；重启会中断正在进行的会话，建议做成"备份 → 改文件 → 校验组合配置 → 重启 → 看门狗自检 → 失败自动还原"的单命令脚本（本机实例的参考实现是 `/root/.dsh/bin/dsh-https-{cutover,verify,rollback}.sh`，宿主专属、不随插件发布）。
+- 改拓扑属于宿主半改动，**必须重启 DSH Web 才生效**；重启会中断正在进行的会话，建议做成"备份 → 改文件 → 校验组合配置 → 重启 → 看门狗自检 → 失败自动还原"的单命令脚本。如果你自己写了切换脚本，先在小范围验证失败时能自动还原。
 
 ## 配置
 
@@ -154,7 +155,7 @@ dsh plugin --profile web remove dsh-https
 
 ```bash
 # 生成随机口令，明文写到 0600 文件（推荐，口令不会出现在终端记录里）
-node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --password-file /root/.dsh/dsh-https-initial-password.txt
+node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --password-file "$HOME/dsh-https-initial-password.txt"
 
 # 或者把口令打到终端（只显示这一次）
 node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --print
@@ -195,7 +196,8 @@ node scripts/provision-auth.mjs --clear
 | `upstream.protocol` | `http` | 上游协议 |
 | `proxy.addSecureCookie` | `true` | 给响应 Cookie 补 `Secure` |
 | `proxy.keepAlive` | `true` | 到上游启用 keep-alive |
-| `proxy.connectTimeoutMs` | `10000` | 连接/响应超时 |
+| `proxy.connectTimeoutMs` | `10000` | 连接超时：TCP/TLS 握手迟迟没有进展才放弃 |
+| `proxy.responseTimeoutMs` | `0` | 响应等待超时：连上后等上游第一个字节的最长时间，`0` 表示不限（`/compact`、长工具调用会等很久） |
 | `proxy.maxConnections` | `512` | 最大 TLS 连接数 |
 
 `trustedHosts` 不在这里配置：它属于 DSH 的 `connection` 行列。用域名访问时，确保启动参数 `--trusted-host` 包含该域名（无端口条目匹配任意端口）。用 IP 访问时，loopback 和监听地址本身已被信任。
@@ -231,6 +233,8 @@ publicCert:
 - `publicCert.mode: 'files'` 与 `acme.enabled: true` 互斥：文件模式下不会运行 ACME，避免文件证书与 ACME 证书互相覆盖。
 
 ### ACME 自动证书（Let's Encrypt + 腾讯云 DNSPod）
+
+只支持腾讯云 DNSPod 的 DNS-01；域名在其他服务商（Cloudflare、阿里云等）时，请改用「证书文件」模式，由你已有的续期工具提供 `fullchain.pem` / `privkey.pem`。
 
 ```yaml
 publicCert:

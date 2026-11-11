@@ -164,7 +164,8 @@ export function apply(ctx, rawConfig) {
   // Settings the user changed on the settings page win over the profile's
   // defaults; they live in <dataDir>/settings.json so a restart keeps them.
   const settings = loadSettingsSync(config.dataDir, logger);
-  const secrets = loadSecretsSync(config.dataDir, logger);  const mergedSource = mergeRawConfig(rawConfig, settings);
+  const secrets = loadSecretsSync(config.dataDir, logger);
+  const mergedSource = mergeRawConfig(rawConfig, settings);
   const merged = normalizeConfig(mergedSource, { homePath, upstreamPort: webServerPort });
   // Re-apply the runtime overrides on top of whatever the profile merges in.
   Object.assign(config.publicCert, merged.config.publicCert);
@@ -541,7 +542,13 @@ export function apply(ctx, rawConfig) {
         let attempts = 0;
         upstreamTimer = setInterval(() => {
           attempts += 1;
-          if (syncUpstreamPort() || attempts >= 300) {
+          if (syncUpstreamPort()) {
+            clearInterval(upstreamTimer);
+            upstreamTimer = null;
+            return;
+          }
+          if (attempts >= 300) {
+            addWarning('没有读到 DSH Web 的实际端口，仍按 3081 转发；如果打不开，请在配置里显式设置 upstream.port');
             clearInterval(upstreamTimer);
             upstreamTimer = null;
           }

@@ -255,8 +255,21 @@ export class HttpsProxyServer {
       return;
     }
 
+    // connectTimeoutMs 只管"连不上"：TCP/TLS 握手期间没有进展才放弃。
     upstreamReq.setTimeout(this.config.proxy.connectTimeoutMs, () => {
-      upstreamReq.destroy(new Error('upstream timeout'));
+      upstreamReq.destroy(new Error('upstream connect timeout'));
+    });
+    // 连上之后改用响应等待超时。请求可能很久才回第一个字节（/compact 要等模型摘要），
+    // 不能拿连接超时去掐它；responseTimeoutMs 为 0 时不设上限，靠客户端断开清理。
+    const waitForResponse = () => {
+      const responseTimeoutMs = this.config.proxy.responseTimeoutMs ?? 0;
+      upstreamReq.setTimeout(responseTimeoutMs > 0 ? responseTimeoutMs : 0, () => {
+        upstreamReq.destroy(new Error('upstream response timeout'));
+      });
+    };
+    upstreamReq.on('socket', (socket) => {
+      if (socket.connecting) socket.once('connect', waitForResponse);
+      else waitForResponse();
     });
     upstreamReq.on('response', (upstreamRes) => {
       upstreamReq.setTimeout(0);

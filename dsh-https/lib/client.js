@@ -1154,6 +1154,9 @@ window.__ModuleLoader__.load({
       var certFields = [];
       if (draft.mode === "acme") {
         certFields.push(
+          h("p", { className: "dsh-https-hint" }, "自动证书目前只支持腾讯云 DNSPod；域名在其他服务商时，请先选「证书文件」。")
+        );
+        certFields.push(
           h(
             "div",
             { className: "dsh-https-fields" },
@@ -1410,8 +1413,15 @@ window.__ModuleLoader__.load({
           )
         );
       } else {
+        var exposedToNetwork = !listener || !listener.host || listener.host === "0.0.0.0" || listener.host === "::";
         authBody.push(
-          h("p", { className: "dsh-https-note" }, "这个地址不需要密码，能访问它的人都可以直接打开 DSH。"),
+          h(
+            "p",
+            { className: "dsh-https-note" },
+            exposedToNetwork
+              ? "这个地址不需要密码，同一网络里能连到这台机器的人都能直接打开 DSH。"
+              : "这个地址不需要密码，能访问它的人都可以直接打开 DSH。"
+          ),
           h("p", { className: "dsh-https-hint" }, "要开启登录保护，需要修改插件配置并重启 DSH Web。")
         );
       }
