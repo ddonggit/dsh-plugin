@@ -1,6 +1,6 @@
 {
   "name": "dsh-compact-memory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "压缩接力：dsh 会话压缩前保存工作交接卡，压缩后自动回注，避免长会话丢经验。",
   "type": "module",
   "main": "lib/index.js",

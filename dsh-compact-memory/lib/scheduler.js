@@ -43,6 +43,14 @@ export function computeThresholds({
   if (!Number.isInteger(W) || W <= 0) {
     return { ok: false, permanent: false, reason: `contextWindow 尚未可用（${contextWindow}）` }
   }
+  if (outputReserve === null) {
+    return {
+      ok: false,
+      permanent: false,
+      unknownOutputReserve: true,
+      reason: '读不到模型的输出预留（maxTokens）',
+    }
+  }
   const O = Math.max(0, Number(outputReserve) || 0)
   const B = Math.max(0, Number(headroomTokens) || 0)
   const ratio = Number(nativeThresholdRatio)
@@ -115,7 +123,9 @@ export function readOutputReserve(session, agent) {
     // fall through to the live agent options
   }
   const value = agent?.options?.maxTokens
-  return Number.isInteger(value) && value >= 0 ? value : 0
+  // null means "unknown": treating it as 0 would overstate the native threshold
+  // and make boundary scheduling silently never fire.
+  return Number.isInteger(value) && value >= 0 ? value : null
 }
 
 export function readTurn(ctx, session) {
@@ -242,7 +252,11 @@ export async function maybeCompact({ ctx, agent, session, config, state, deps })
     atWindowRatio: ac.atWindowRatio,
   })
   if (!thresholds.ok) {
-    if (thresholds.permanent) deps.disable?.(thresholds.reason)
+    if (thresholds.unknownOutputReserve) {
+      deps.disable?.('读不到模型的输出预留（maxTokens），自动压缩交给 DSH 原生')
+    } else if (thresholds.permanent) {
+      deps.disable?.(thresholds.reason)
+    }
     return { skipped: thresholds.reason }
   }
 
@@ -313,10 +327,53 @@ export async function maybeCompact({ ctx, agent, session, config, state, deps })
  * @param {{ thresholds: object, pressure?: number, card: object, config: object }} input
  * @returns {string}
  */
-export function statusText({ thresholds, pressure, card, config }) {
-  const lines = [`模式：${config.autoCompact.mode}`]
+const SOURCE_TEXT = {
+  model: '模型',
+  snapshot: '自动快照',
+  merged: '模型 + 自动快照',
+  inherited: '从父会话继承',
+  empty: '空',
+}
+
+function formatLocalTime(ms) {
+  const date = new Date(ms)
+  if (!Number.isFinite(date.getTime())) return '未知'
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function statusHeadline({ thresholds, pressure, config }) {
+  const mode = config?.autoCompact?.mode ?? 'boundary'
+  if (mode === 'native') return '自动压缩：已交给 DSH 原生，本插件只保存交接卡。'
   if (!thresholds?.ok) {
-    lines.push(`压缩阈值：不可用（${thresholds?.reason ?? '未知'}）`)
+    if (thresholds?.unknownOutputReserve) {
+      return '自动压缩：已停用——读不到模型的输出预留，DSH 原生压缩照常工作。'
+    }
+    return `自动压缩：暂不可用（${thresholds?.reason ?? '原因未知'}）。`
+  }
+  const usedPct = Number.isFinite(pressure) ? percent(pressure, thresholds.W) : null
+  const used = usedPct === null ? '当前用量未知' : `当前已用 ${usedPct}%`
+  if (usedPct !== null && usedPct >= thresholds.triggerPercent) {
+    return `${used}，已经超过 ${thresholds.triggerPercent}% 的触发点，下个回合结束时会自动压缩。`
+  }
+  if (mode === 'boundary') {
+    return `${used}，到 ${thresholds.triggerPercent}% 会自动压缩（与 DSH 同一时机，不会更早）。`
+  }
+  if (thresholds.capped) {
+    return `${used}，到 ${thresholds.triggerPercent}% 会自动压缩（已按 DSH 原生阈值截断，不会更早）。`
+  }
+  return `${used}，到 ${thresholds.triggerPercent}% 会自动压缩（比 DSH 原生早）。`
+}
+
+export function statusText({ thresholds, pressure, card, config }) {
+  const lines = [
+    statusHeadline({ thresholds, pressure, config }),
+    '',
+    '详情：',
+    `模式：${config.autoCompact.mode}`,
+  ]
+  if (!thresholds?.ok) {
+    lines.push(`原因：${thresholds?.reason ?? '未知'}`)
     if (Number.isFinite(pressure)) lines.push(`当前压力=${pressure}`)
   } else {
     lines.push(`上下文窗口 W=${thresholds.W}；输出预留 O=${thresholds.O}；headroom B=${thresholds.B}`)
@@ -342,7 +399,9 @@ export function statusText({ thresholds, pressure, card, config }) {
     }`,
   )
   lines.push(
-    `卡片更新：${card?.updatedAt ? new Date(card.updatedAt).toISOString() : '无'}（${card?.source ?? '空'}）`,
+    `交接卡：${
+      card?.updatedAt ? `${formatLocalTime(card.updatedAt)}（本地时间）` : '无'
+    } · 来源 ${SOURCE_TEXT[card?.source] ?? card?.source ?? '空'}`,
   )
   return lines.join('\n')
 }

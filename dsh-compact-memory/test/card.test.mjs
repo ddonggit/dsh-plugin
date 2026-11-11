@@ -116,3 +116,13 @@ test('isCardEmpty and isStale follow the documented rules', () => {
   card.updatedTurn = 10
   assert.equal(isStale(card, { turn: 12, staleTurns: 2, now: 2000, maxAgeMs: 0 }), false)
 })
+
+test('card meta shows a localized source and local time', () => {
+  let card = emptyCard('s1')
+  card = mergeSections(card, normalizeSections({ goal: '目标' }))
+  card.source = 'model'
+  card.updatedAt = Date.UTC(2026, 10, 11, 2, 57)
+  const markdown = renderMarkdown(card)
+  assert.match(markdown, /来源 模型/)
+  assert.match(markdown, /（本地时间）/)
+})

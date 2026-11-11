@@ -4,7 +4,7 @@
  */
 
 import { COMMAND_ID } from './constants.js'
-import { renderMarkdown } from './card.js'
+import { isCardEmpty, renderMarkdown } from './card.js'
 
 /**
  * @param {object} ctx
@@ -16,7 +16,7 @@ export function registerCommand(ctx, deps) {
     ctx.commands.register({
       definitionId: COMMAND_ID,
       name: 'handoff',
-      description: '查看/刷新本会话的工作交接卡',
+      description: '查看本会话的交接卡（加 refresh 可立即重建）',
       input: { hint: '[refresh]' },
       async handler({ agent, rawInput }) {
         const session = agent?.session
@@ -24,6 +24,13 @@ export function registerCommand(ctx, deps) {
         const input = String(rawInput ?? '').trim().toLowerCase()
         const refresh = input === 'refresh' || input === '重建'
         const state = await deps.refreshCard(session, { force: refresh })
+        if (isCardEmpty(state.card)) {
+          const status = await deps.status(session, agent)
+          return {
+            kind: 'success',
+            text: `交接卡还没有内容。聊过几轮后会自动生成；想立刻从当前对话重建，输入 /handoff refresh。\n\n${status}`,
+          }
+        }
         const rendered = renderMarkdown(state.card, { language: deps.config.language })
         return {
           kind: 'success',

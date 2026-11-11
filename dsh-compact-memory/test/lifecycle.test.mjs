@@ -189,3 +189,22 @@ test('worklog tools and /handoff expose the card', async () => {
     await host.dispose()
   }
 })
+
+test('/handoff explains the next step when the card is empty', async () => {
+  const host = await createHost({ config: CONFIG, pressure: PRESSURE, turn: 2 })
+  try {
+    const command = host.commands.find((item) => item.name === 'handoff')
+    assert.ok(command, '/handoff registered')
+    const result = await command.handler({
+      agent: createAgent(new FakeSession('s-empty')),
+      rawInput: '',
+      signal: new AbortController().signal,
+    })
+    assert.equal(result.kind, 'success')
+    assert.match(result.text, /还没有内容/)
+    assert.match(result.text, /\/handoff refresh/)
+    assert.match(result.text, /当前已用/)
+  } finally {
+    await host.dispose()
+  }
+})

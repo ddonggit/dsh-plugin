@@ -23,6 +23,7 @@ const LABELS = {
     turnSuffix: '轮',
     updated: '更新于',
     source: '来源',
+    sourceLabels: { model: '模型', snapshot: '自动快照', merged: '模型 + 自动快照', inherited: '继承自父会话', empty: '空' },
     goal: '目标',
     done: '已完成',
     decisions: '关键决定（为什么）',
@@ -32,7 +33,7 @@ const LABELS = {
     next: '下一步',
     questions: '待确认',
     freeform: '补充',
-    empty: '（暂无内容）',
+    empty: '（还没有内容）',
   },
   en: {
     title: 'Work handoff card',
@@ -41,6 +42,7 @@ const LABELS = {
     turnSuffix: '',
     updated: 'updated',
     source: 'source',
+    sourceLabels: { model: 'model', snapshot: 'auto snapshot', merged: 'model + snapshot', inherited: 'inherited', empty: 'empty' },
     goal: 'Goal',
     done: 'Done',
     decisions: 'Key decisions (why)',
@@ -302,12 +304,11 @@ export function isStale(card, { turn = null, staleTurns = 2, now = Date.now(), m
 }
 
 function formatTime(ms, language) {
-  try {
-    const iso = new Date(ms).toISOString().replace('T', ' ')
-    return `${iso.slice(0, 16)}Z`
-  } catch {
-    return language === 'en' ? 'unknown' : '未知'
-  }
+  const date = new Date(ms)
+  if (!Number.isFinite(date.getTime())) return language === 'en' ? 'unknown' : '未知'
+  const pad = (value) => String(value).padStart(2, '0')
+  const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return language === 'en' ? `${stamp} local time` : `${stamp}（本地时间）`
 }
 
 /**
@@ -329,7 +330,7 @@ export function renderMarkdown(card, { language = 'zh' } = {}) {
     )
   }
   if (Number.isFinite(card?.updatedAt)) meta.push(`${labels.updated} ${formatTime(card.updatedAt, language)}`)
-  if (card?.source) meta.push(`${labels.source} ${card.source}`)
+  if (card?.source) meta.push(`${labels.source} ${labels.sourceLabels?.[card.source] ?? card.source}`)
   if (meta.length > 0) lines.push(`> ${meta.join(' · ')}`)
 
   let wroteSection = false

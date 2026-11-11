@@ -38,35 +38,51 @@ export function createUserMessage({ text, sourceKind, summary, form = 'notice' }
   })
 }
 
+const CARD_TEXT = {
+  zh: {
+    lead: '上一段历史已经压缩成摘要。下面是压缩前保存的工作现场，接着它继续做就行。',
+    tail: '（需要更早的细节：调用 worklog_read 读完整卡片，或用 session_query 检索原始会话。）',
+    summary: '压缩交接卡',
+  },
+  en: {
+    lead: 'History was compacted into a summary. This is the work snapshot saved before compaction — continue from it.',
+    tail: '(For earlier details, call worklog_read for the full card or session_query to search the original conversation.)',
+    summary: 'Compaction handoff card',
+  },
+}
+
 /**
  * The post-compaction handoff message.
- * @param {{ rendered: string, sourceKind: string }} input
+ * @param {{ rendered: string, sourceKind: string, language?: 'zh'|'en' }} input
  * @returns {object}
  */
-export function buildCardMessage({ rendered, sourceKind }) {
-  const text = [
-    CARD_MARKER,
-    '上一段历史已被压缩成摘要。下面是压缩前保存的工作现场，请把它当作当前任务的连续上下文继续工作。',
-    '',
-    String(rendered ?? '').trim(),
-    '',
-    '（需要更早的原始细节：调用 worklog_read 读完整卡片；或用 session_query 检索原始会话。）',
-  ].join('\n')
-  return createUserMessage({ text, sourceKind, summary: 'Compaction handoff card' })
+export function buildCardMessage({ rendered, sourceKind, language = 'zh' }) {
+  const copy = CARD_TEXT[language] ?? CARD_TEXT.zh
+  const text = [CARD_MARKER, copy.lead, '', String(rendered ?? '').trim(), '', copy.tail].join('\n')
+  return createUserMessage({ text, sourceKind, summary: copy.summary })
 }
 
 /**
  * A one-shot pressure reminder.
- * @param {{ pressurePercent?: number, sourceKind: string }} input
+ * @param {{ pressurePercent?: number, sourceKind: string, language?: 'zh'|'en' }} input
  * @returns {object}
  */
-export function buildNudgeMessage({ pressurePercent, sourceKind }) {
-  const pct = Number.isFinite(pressurePercent) ? `${Math.round(pressurePercent)}%` : '较高'
+export function buildNudgeMessage({ pressurePercent, sourceKind, language = 'zh' }) {
+  const pct = Number.isFinite(pressurePercent) ? `${Math.round(pressurePercent)}%` : null
+  if (language === 'en') {
+    const used = pct ?? 'high'
+    const text = [
+      NUDGE_MARKER,
+      `Context is about ${used} full. If a stage just finished, have the AI update the handoff card (goal, decisions, pitfalls, next steps); otherwise keep going — DSH will compact on its own when needed.`,
+    ].join('\n')
+    return createUserMessage({ text, sourceKind, summary: pct ? `Context at ${pct}` : 'Context is filling up' })
+  }
+  const used = pct ?? '较高'
   const text = [
     NUDGE_MARKER,
-    `上下文已用约 ${pct}。如果刚完成一个阶段，建议调用 worklog_write 更新交接卡（目标/决定/坑/下一步）；如果还在任务中间，可以继续，原生压缩仍会兜底。`,
+    `上下文已用约 ${used}。刚做完一个阶段的话，可以让 AI 更新交接卡（目标、决定、坑、下一步）；还在任务中间就继续，DSH 会在需要时自己压缩。`,
   ].join('\n')
-  return createUserMessage({ text, sourceKind, summary: `Context at ${pct}` })
+  return createUserMessage({ text, sourceKind, summary: pct ? `上下文已用约 ${pct}` : '上下文快满了' })
 }
 
 /**

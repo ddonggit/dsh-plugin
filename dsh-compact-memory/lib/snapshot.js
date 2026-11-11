@@ -5,7 +5,7 @@
  * @module dsh-compact-memory/snapshot
  */
 
-import { MAX_ITEMS_PER_SECTION } from './constants.js'
+import { CARD_MARKER, MAX_ITEMS_PER_SECTION, NUDGE_MARKER } from './constants.js'
 import { normalizeText, redactSecrets } from './card.js'
 
 function contentText(content) {
@@ -45,12 +45,29 @@ function dedupe(items) {
   return out
 }
 
+/**
+ * User-role messages also carry internal notices (agent instructions, progress
+ * nudges, direction checks). Only `kind === 'user'` is something the user
+ * actually typed; older logs without a source kind are kept for compatibility.
+ */
+export function isRealUserMessage(message) {
+  const kind = message?.source?.kind
+  return kind === undefined || kind === null || kind === 'user'
+}
+
 function collectTexts(events, type) {
   const out = []
   for (const event of events) {
     if (event?.type !== type) continue
-    const text = eventText(event)
-    if (text) out.push(text)
+    const message = eventMessage(event)
+    if (!message || typeof message !== 'object') continue
+    if (type === 'user/message' && !isRealUserMessage(message)) continue
+    const text = contentText(message.content)
+    if (!text) continue
+    // Our own card/nudge also arrives as a user-role message when sourceKind is
+    // set to 'user'; never fold it back into the next card.
+    if (type === 'user/message' && (text.includes(CARD_MARKER) || text.includes(NUDGE_MARKER))) continue
+    out.push(text)
   }
   return out
 }
@@ -80,6 +97,9 @@ function extractLines(texts, patterns, limit = 5) {
   return dedupe(out).slice(0, limit)
 }
 
+/** Agent-policy errors ("please report progress first") are not project pitfalls. */
+const GATE_ERROR = /(先别继续动手|请先调用 report_progress|工具提示：)/
+
 function toolErrors(events, limit = 3) {
   const out = []
   for (const event of events) {
@@ -88,6 +108,7 @@ function toolErrors(events, limit = 3) {
     if (!message?.isError && !event.data?.error) continue
     const text = contentText(message?.content)
     if (!text) continue
+    if (GATE_ERROR.test(text)) continue
     out.push(redactSecrets(normalizeText(text.split('\n')[0], 200)))
   }
   return dedupe(out).slice(-limit)

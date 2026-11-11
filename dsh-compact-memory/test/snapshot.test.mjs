@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { buildSnapshot } from '../lib/snapshot.js'
-import { assistantMessage, sampleSessionEvents, userMessage } from './helpers/fixtures.mjs'
+import { assistantMessage, sampleSessionEvents, toolResult, userMessage } from './helpers/fixtures.mjs'
 
 test('buildSnapshot extracts goal, todos, decisions, constraints, files, and pitfalls', () => {
   const snapshot = buildSnapshot({ session: { id: 's1' }, events: sampleSessionEvents(), now: 123 })
@@ -82,4 +82,48 @@ test('buildSnapshot keeps explicit file paths ahead of command paths', () => {
   assert.ok(files.includes('/opt/app/logs/run-7.js'))
   assert.ok(!files.includes('.'))
   assert.equal(files.length, 8)
+})
+
+function noticeMessage(seq, text, kind) {
+  return {
+    type: 'user/message',
+    seq,
+    time: 1_700_000_000_000 + seq,
+    data: {
+      id: `n${seq}`,
+      role: 'user',
+      content: [{ type: 'text', text }],
+      source: { kind, form: 'notice', summary: kind },
+    },
+  }
+}
+
+test('buildSnapshot only trusts real user messages, not plugin notices', () => {
+  const events = [
+    userMessage(0, '做一个自动压缩插件'),
+    noticeMessage(1, '这个目标比较开放。开始前先用一句话写下……', '方向核对'),
+    noticeMessage(2, '约束：必须只改 README，不要动其他文件', 'runtime-context'),
+    noticeMessage(3, '用户看不到你的工具调用，请先汇报进展', '进度提醒'),
+    userMessage(4, '继续修登录'),
+  ]
+  const snapshot = buildSnapshot({ session: { id: 's1' }, events, now: 1 })
+
+  assert.match(snapshot.sections.goal, /做一个自动压缩插件/)
+  assert.match(snapshot.sections.goal, /继续修登录/)
+  assert.doesNotMatch(snapshot.sections.goal, /目标比较开放|运行时上下文|工具调用/)
+  assert.deepEqual(snapshot.sections.constraints, [])
+})
+
+test('buildSnapshot ignores its own injected card and agent-policy tool errors', () => {
+  const events = [
+    userMessage(0, '继续'),
+    noticeMessage(1, '【工作交接卡·自动】上一轮的旧卡片', 'user'),
+    toolResult(2, 'Error: 先别继续动手：请先调用 report_progress', { isError: true }),
+    toolResult(3, 'Error: ENOENT no such file or directory', { isError: true }),
+  ]
+  const snapshot = buildSnapshot({ session: { id: 's1' }, events, now: 1 })
+
+  assert.equal(snapshot.sections.goal, '继续')
+  assert.ok(snapshot.sections.pitfalls.some((item) => item.includes('ENOENT')))
+  assert.ok(!snapshot.sections.pitfalls.some((item) => item.includes('report_progress')))
 })

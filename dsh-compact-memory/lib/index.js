@@ -335,7 +335,7 @@ export function apply(ctx, rawConfig = {}) {
                 ...decision,
                 messages: [
                   ...(Array.isArray(decision.messages) ? decision.messages : []),
-                  buildCardMessage({ rendered: trimmed.rendered, sourceKind: config.sourceKind }),
+                  buildCardMessage({ rendered: trimmed.rendered, sourceKind: config.sourceKind, language: config.language }),
                 ],
               }
             }
@@ -358,7 +358,7 @@ export function apply(ctx, rawConfig = {}) {
             ...decision,
             messages: [
               ...(Array.isArray(decision.messages) ? decision.messages : []),
-              buildNudgeMessage({ pressurePercent, sourceKind: config.sourceKind }),
+              buildNudgeMessage({ pressurePercent, sourceKind: config.sourceKind, language: config.language }),
             ],
           }
         }

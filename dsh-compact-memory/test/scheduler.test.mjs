@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   computeThresholds,
+  maybeCompact,
   percent,
   shouldCompact,
   statusText,
@@ -65,7 +66,7 @@ test('window 0.7 is capped by the native threshold', () => {
   assert.equal(result.triggerPercent, 57.13)
 })
 
-test('unknown output reserve falls back to the 80% nominal cap', () => {
+test('explicit zero output reserve still uses the 80% nominal cap', () => {
   const result = computeThresholds({
     contextWindow: W,
     outputReserve: 0,
@@ -75,6 +76,49 @@ test('unknown output reserve falls back to the 80% nominal cap', () => {
   })
   assert.equal(result.native, 838860)
   assert.equal(result.nativePercent, 80)
+})
+
+test('unknown output reserve is not scheduled instead of assumed to be 0', () => {
+  const result = computeThresholds({
+    contextWindow: W,
+    outputReserve: null,
+    headroomTokens: B,
+    nativeThresholdRatio: 0.8,
+    mode: 'boundary',
+  })
+  assert.equal(result.ok, false)
+  assert.equal(result.unknownOutputReserve, true)
+  assert.equal(result.permanent, false)
+  assert.match(result.reason, /maxTokens/)
+})
+
+test('maybeCompact disables scheduling once when output reserve is unknown', async () => {
+  const disabled = []
+  const result = await maybeCompact({
+    ctx: {
+      commands: { execute: async () => ({ kind: 'success' }) },
+      tokenMeter: { contextPressure: () => ({ contextWindow: 1_000_000, projectedTokens: 900_000 }) },
+    },
+    agent: { status: 'idle' },
+    session: { id: 's1' },
+    config: {
+      autoCompact: {
+        mode: 'boundary',
+        nativeHeadroomTokens: 65536,
+        nativeThresholdRatio: 0.8,
+        triggerAtNativeRatio: 1,
+        atWindowRatio: null,
+        skipSubagents: true,
+        idleGraceMs: 10,
+        timeoutMs: 1000,
+      },
+    },
+    state: { card: {} },
+    deps: { disable: (reason) => disabled.push(reason) },
+  })
+  assert.match(result.skipped, /maxTokens/)
+  assert.equal(disabled.length, 1)
+  assert.match(disabled[0], /输出预留/)
 })
 
 test('W-O-B <= 0 is rejected as permanent', () => {
@@ -150,5 +194,25 @@ test('statusText prints the percentage and the binding cap', () => {
   assert.match(text, /原生阈值=599040/)
   assert.match(text, /57.13%/)
   assert.match(text, /57.22%/)
+  assert.match(text, /已经超过 57.13% 的触发点/)
   assert.equal(percent(0, 0), null)
+})
+
+test('statusText explains an unknown output reserve without inventing numbers', () => {
+  const unknown = computeThresholds({
+    contextWindow: W,
+    outputReserve: null,
+    headroomTokens: B,
+    nativeThresholdRatio: 0.8,
+    mode: 'boundary',
+  })
+  const text = statusText({
+    thresholds: unknown,
+    pressure: 600000,
+    card: { lastCompaction: null, updatedAt: 1, source: 'snapshot' },
+    config: { autoCompact: { mode: 'boundary' } },
+  })
+  assert.match(text, /自动压缩：已停用/)
+  assert.match(text, /读不到模型的输出预留/)
+  assert.doesNotMatch(text, /原生阈值=599040/)
 })

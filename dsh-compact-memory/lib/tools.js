@@ -85,13 +85,13 @@ export function registerTools(ctx, deps) {
       const section = typeof args?.section === 'string' ? args.section : ''
       if (section) {
         if (!SECTION_KEYS.includes(section)) {
-          return { ok: false, note: `未知小节：${section}` }
+          return { ok: false, note: `未知栏目：${section}` }
         }
         const value = card.sections?.[section]
         const content = Array.isArray(value) ? value.map((item) => `- ${item}`).join('\n') : String(value ?? '')
         return {
           ok: true,
-          card: content || '（该小节为空）',
+          card: content || '（这一栏目还没有内容）',
           chars: content.length,
           updatedAt: card.updatedAt,
         }
@@ -134,7 +134,7 @@ export function registerTools(ctx, deps) {
       if (!session?.id) return { ok: false, note: '需要 agent 会话' }
       const patch = normalizeSections(args ?? {})
       if (Object.keys(patch).length === 0) {
-        return { ok: false, note: '没有可写入的字段；请至少给出一个小节。' }
+        return { ok: false, note: '没有可写入的内容；至少给出一项，比如 goal 或 next。' }
       }
       const state = await deps.getState(session)
       const turn = readTurn(deps.ctx, session)
