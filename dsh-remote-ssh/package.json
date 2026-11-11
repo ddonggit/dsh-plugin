@@ -1,0 +1,39 @@
+{
+  "name": "dsh-remote-ssh",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在 DSH 里连接服务器：每台服务器一个远程工作区，模型用 remote_exec 在远端执行命令。",
+  "main": "./index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ssh2": "1.17.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/**",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ]
+}

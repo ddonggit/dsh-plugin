@@ -1,0 +1,177 @@
+import { randomUUID } from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { paths } from './config.js'
+import { normalizeRemotePath } from './dirs.js'
+import { ensureDir, readJson, writeJsonAtomic } from './settings.js'
+import { shellQuote } from './ssh.js'
+
+function noticeText(machine, remoteRoot) {
+  return [
+    `这个工作区对应服务器 ${machine.host} 上的 ${remoteRoot}。`,
+    '对话里让 AI 做的事都在那台服务器上执行，不在这台电脑上。',
+    '这里显示的文件是空的，这是正常的。',
+    '要换个目录，回到「远程服务器」面板点「换个目录」。',
+    '',
+  ].join('\n')
+}
+
+function titleFor(machine, remoteRoot, home) {
+  const base = machine.name || machine.host
+  if (home && remoteRoot === home) return `远程 · ${base}`
+  return `远程 · ${base} · ${remoteRoot}`
+}
+
+/**
+ * Owns the local workspace directories and the sync index used by tool routing.
+ * The index is rebuilt from meta files at boot, so routing survives restarts.
+ */
+export function createWorkspaceService({ dataDir, registry, logger }) {
+  const byCwd = new Map()
+  const byKey = new Map()
+  const byWorkspaceId = new Map()
+
+  function remember(binding) {
+    byCwd.set(binding.localDir, binding)
+    byKey.set(`${binding.machineId}\u0000${binding.remoteRoot}`, binding)
+    byWorkspaceId.set(binding.workspaceId, binding)
+  }
+
+  function forget(binding) {
+    byCwd.delete(binding.localDir)
+    byKey.delete(`${binding.machineId}\u0000${binding.remoteRoot}`)
+    byWorkspaceId.delete(binding.workspaceId)
+  }
+
+  return {
+    async load() {
+      const root = paths.workspacesDir(dataDir)
+      let entries = []
+      try {
+        entries = await fs.readdir(root, { withFileTypes: true })
+      } catch {
+        return this
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue
+        const meta = await readJson(paths.meta(dataDir, entry.name), null)
+        if (!meta || meta.version !== 1 || !meta.machineId || !meta.remoteRoot) continue
+        if (meta.removed === true) continue
+        const localDir = paths.workspaceDir(dataDir, entry.name)
+        let real = localDir
+        try {
+          real = await fs.realpath(localDir)
+        } catch {
+          continue
+        }
+        remember({
+          localId: entry.name,
+          localDir: real,
+          workspaceId: meta.workspaceId ?? null,
+          machineId: meta.machineId,
+          host: meta.host,
+          port: meta.port,
+          username: meta.username,
+          remoteRoot: meta.remoteRoot,
+          title: meta.title ?? '',
+        })
+      }
+      return this
+    },
+
+    resolveByCwd(cwd) {
+      if (!cwd) return undefined
+      return byCwd.get(cwd)
+    },
+
+    find(machineId, remoteRoot) {
+      return byKey.get(`${machineId}\u0000${remoteRoot}`)
+    },
+
+    getByWorkspaceId(workspaceId) {
+      return byWorkspaceId.get(workspaceId)
+    },
+
+    list(machineId) {
+      const all = [...byCwd.values()]
+      return machineId ? all.filter((binding) => binding.machineId === machineId) : all
+    },
+
+    async enter({ machine, secret, pool, home, remoteRoot }) {
+      const root = normalizeRemotePath(remoteRoot || home || '/', home || '/')
+
+      const existing = byKey.get(`${machine.id}\u0000${root}`)
+      if (existing) return { ...existing, created: false }
+
+      const check = await pool.exec(machine, secret, `cd ${shellQuote(root)} 2>/dev/null && pwd -P`, { timeoutMs: 20_000 })
+      if (check.code !== 0) {
+        const error = new Error(`这台服务器上没有 ${root} 这个目录。`)
+        error.code = 'NOT_A_DIRECTORY'
+        throw error
+      }
+      const realRemote = check.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || root
+
+      const localId = randomUUID()
+      const localDir = paths.workspaceDir(dataDir, localId)
+      await ensureDir(localDir, 0o700)
+      const file = paths.notice(dataDir, localId)
+      await fs.writeFile(file, noticeText(machine, realRemote), { mode: 0o644 })
+
+      const title = titleFor(machine, realRemote, home)
+      let workspaceId = null
+      if (!registry) {
+        throw new Error('工作区服务没准备好，重启一次 DSH。')
+      }
+      const workspace = await registry.create(localDir, title)
+      workspaceId = workspace.id
+      const realLocal = await fs.realpath(localDir)
+
+      const meta = {
+        version: 1,
+        machineId: machine.id,
+        host: machine.host,
+        port: machine.port,
+        username: machine.username,
+        remoteRoot: realRemote,
+        title,
+        workspaceId,
+        createdAt: new Date().toISOString(),
+      }
+      await writeJsonAtomic(paths.meta(dataDir, localId), meta, 0o600)
+
+      const binding = {
+        localId,
+        localDir: realLocal,
+        workspaceId,
+        machineId: machine.id,
+        host: machine.host,
+        port: machine.port,
+        username: machine.username,
+        remoteRoot: realRemote,
+        title,
+      }
+      remember(binding)
+      logger?.info?.(`[dsh-remote-ssh] workspace ${title} -> ${realRemote}`)
+      return { ...binding, created: true }
+    },
+
+    async remove(workspaceId) {
+      const binding = byWorkspaceId.get(workspaceId)
+      if (!binding) return false
+      try {
+        await registry?.delete?.(workspaceId)
+      } catch {
+        /* registry entry may be gone already */
+      }
+      try {
+        const metaFile = paths.meta(dataDir, binding.localId)
+        const meta = await readJson(metaFile, null)
+        await writeJsonAtomic(metaFile, { ...(meta ?? {}), removed: true }, 0o600)
+      } catch {
+        /* keep going */
+      }
+      forget(binding)
+      return true
+    },
+  }
+}

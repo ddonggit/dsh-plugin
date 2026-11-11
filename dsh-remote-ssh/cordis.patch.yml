@@ -1,0 +1,20 @@
+# entry id == package.json name == client.js load().id
+- insert:
+    - id: dsh-remote-ssh
+      name: dsh-remote-ssh
+      config:
+        # 远程会话里要拦掉的本机工具名；不同 profile 可能不同，可用配置覆盖。
+        localToolNames:
+          - bash
+          - shell
+          - exec
+          - run_command
+          - read
+          - write
+          - edit
+          - glob
+          - grep
+          - apply_patch
+          - rw_exec
+        # 破坏性命令先问用户一次；关掉等于关掉安全网。
+        requireConfirm: true

@@ -15,6 +15,7 @@
 | [`dsh-mobile`](dsh-mobile) | `dsh-mobile` | 0.8.1 | 任务完成/等待确认通知（浏览器通知与宿主端多通道推送）；移动布局交给 DSH 0.2.2 核心 |
 | [`dsh-penpot`](dsh-penpot) | `dsh-penpot` | 0.1.1 | 本机 Penpot 管理 + MCP：独立端口 3300，用户手动登录，AI 生成可编辑海报与印刷稿；支持 Linux/macOS/Windows（DSH Desktop + Docker Desktop） |
 | [`dsh-progress`](dsh-progress) | `dsh-progress` | 0.3.2 | 让模型主动汇报进展：连续不汇报先软提醒、再拦下一次工具调用；双模式方向纠偏 + 工具提示（不调用 LLM）；纯状态消息不打扰；对话内进展卡片 + 状态条；跨工作区「进行中 / 待确认 / 刚完成」会话总览 |
+| [`dsh-remote-ssh`](dsh-remote-ssh) | `dsh-remote-ssh` | 0.1.0 | 每台服务器一个「远程 · 主机名」工作区，AI 用 `remote_exec` 在远端执行命令；密码/密钥登录、目录点选、指纹 TOFU、删除类命令先确认 |
 | [`dsh-restart`](dsh-restart) | `dsh-restart` | 1.2.0 | 受控重启 dsh web：自动识别 systemd 单元 / 无 systemd 直接重启，HTTPS/具体网卡探测，阶段化进度与失败现场 |
 
 有 README 的插件在各自目录里给出配置、接口与排障说明；没有 README 的看 `package.json` 的 `description` 与 `locale/*.json` 的界面文案。
