@@ -6,6 +6,20 @@
 
 0.3.0 起把原来的 `dsh-running-sessions` 并了进来：同一个插件在侧栏和标题栏汇总**跨工作区的运行中 / 等待你处理 / 刚完成会话**，列表每一行直接显示该会话最新一条进展。入口开关就放在插件自己的界面里，不再出现在设置面板。
 
+## 安装
+
+- 环境要求：DSH `>= 0.2.1-rc.2`、Node.js `>= 20`。
+- 没有数据目录，也不需要额外配置；装完重启 DSH Web 即可。
+
+```bash
+# 把路径换成你电脑上的实际位置
+dsh plugin --profile web add /path/to/dsh-plugins/dsh-progress
+```
+
+也可以在 DSH 会话里用 `plugin_manager action=install_bundle target=/path/to/dsh-plugins/dsh-progress`。
+
+装完**重启 DSH Web**，然后刷新页面：输入框上方会出现状态条，侧栏会出现「进行中」。没出现时，先确认 `$DSH_HOME/profiles/web/package.json` 的 `dsh.profile.bundles` 里有 `dsh-progress`，再重启一次。
+
 ## 它解决什么
 
 模型执行多步任务时，工具调用、读文件、跑命令都不会出现在对话里——用户只看到输入框上面一直转圈，不知道它在干什么、卡在哪、为什么改了方向。这个插件做三件事：
