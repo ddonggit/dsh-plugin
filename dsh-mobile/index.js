@@ -15,6 +15,9 @@
  */
 
 import { activeChannels, mergeNotifyConfig, redact } from './lib/notify/config.js';
+import os from 'node:os';
+import path from 'node:path';
+
 import { createDispatcher } from './lib/notify/dispatcher.js';
 import {
   applyHostPatch,
@@ -84,7 +87,7 @@ function resolveHome(ctx) {
   } catch {
     // Fall through to the environment.
   }
-  return process.env.DSH_HOME || `${process.env.HOME || '/root'}/.dsh`;
+  return process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
 }
 
 /** Port of the HTTPS entry point, derived from baseUrl when the user set one. */
