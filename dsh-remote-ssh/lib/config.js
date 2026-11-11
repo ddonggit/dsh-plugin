@@ -59,6 +59,8 @@ export const paths = {
   meta: (dir, id) => path.join(dir, 'workspaces', id, '.dsh-remote-ssh.json'),
   notice: (dir, id) => path.join(dir, 'workspaces', id, '说明-这是远程工作区.md'),
   audit: (dir) => path.join(dir, 'audit.jsonl'),
+  masterKey: (dir) => path.join(dir, 'master.key'),
+  passwords: (dir) => path.join(dir, 'passwords.json'),
 }
 
 export function localToolNames(config) {

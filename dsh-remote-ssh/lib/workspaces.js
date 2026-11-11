@@ -30,17 +30,75 @@ export function createWorkspaceService({ dataDir, registry, logger }) {
   const byCwd = new Map()
   const byKey = new Map()
   const byWorkspaceId = new Map()
+  const pendingEnters = new Map()
 
   function remember(binding) {
     byCwd.set(binding.localDir, binding)
     byKey.set(`${binding.machineId}\u0000${binding.remoteRoot}`, binding)
-    byWorkspaceId.set(binding.workspaceId, binding)
+    if (binding.workspaceId != null) byWorkspaceId.set(binding.workspaceId, binding)
   }
 
   function forget(binding) {
     byCwd.delete(binding.localDir)
     byKey.delete(`${binding.machineId}\u0000${binding.remoteRoot}`)
-    byWorkspaceId.delete(binding.workspaceId)
+    if (binding.workspaceId != null) byWorkspaceId.delete(binding.workspaceId)
+  }
+
+
+  async function createRemoteWorkspace({ machine, secret, pool, home, remoteRoot, key }) {
+    const root = remoteRoot
+    const check = await pool.exec(machine, secret, `cd ${shellQuote(root)} 2>/dev/null && pwd -P`, { timeoutMs: 20_000 })
+    if (check.code !== 0) {
+      const error = new Error(`这台服务器上没有 ${root} 这个目录。`)
+      error.code = 'NOT_A_DIRECTORY'
+      throw error
+    }
+    const realRemote = check.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || root
+
+    const existing = byKey.get(key) ?? byKey.get(`${machine.id}\u0000${realRemote}`)
+    if (existing) return { ...existing, created: false }
+
+    const localId = randomUUID()
+    const localDir = paths.workspaceDir(dataDir, localId)
+    await ensureDir(localDir, 0o700)
+    const file = paths.notice(dataDir, localId)
+    await fs.writeFile(file, noticeText(machine, realRemote), { mode: 0o644 })
+
+    const title = titleFor(machine, realRemote, home)
+    if (!registry) {
+      throw new Error('工作区服务没准备好，重启一次 DSH。')
+    }
+    const workspace = await registry.create(localDir, title)
+    const workspaceId = workspace.id
+    const realLocal = await fs.realpath(localDir)
+
+    const meta = {
+      version: 1,
+      machineId: machine.id,
+      host: machine.host,
+      port: machine.port,
+      username: machine.username,
+      remoteRoot: realRemote,
+      title,
+      workspaceId,
+      createdAt: new Date().toISOString(),
+    }
+    await writeJsonAtomic(paths.meta(dataDir, localId), meta, 0o600)
+
+    const binding = {
+      localId,
+      localDir: realLocal,
+      workspaceId,
+      machineId: machine.id,
+      host: machine.host,
+      port: machine.port,
+      username: machine.username,
+      remoteRoot: realRemote,
+      title,
+    }
+    remember(binding)
+    logger?.info?.(`[dsh-remote-ssh] workspace ${title} -> ${realRemote}`)
+    return { ...binding, created: true }
   }
 
   return {
@@ -99,60 +157,24 @@ export function createWorkspaceService({ dataDir, registry, logger }) {
 
     async enter({ machine, secret, pool, home, remoteRoot }) {
       const root = normalizeRemotePath(remoteRoot || home || '/', home || '/')
+      const key = `${machine.id}\u0000${root}`
 
-      const existing = byKey.get(`${machine.id}\u0000${root}`)
+      const existing = byKey.get(key)
       if (existing) return { ...existing, created: false }
 
-      const check = await pool.exec(machine, secret, `cd ${shellQuote(root)} 2>/dev/null && pwd -P`, { timeoutMs: 20_000 })
-      if (check.code !== 0) {
-        const error = new Error(`这台服务器上没有 ${root} 这个目录。`)
-        error.code = 'NOT_A_DIRECTORY'
-        throw error
-      }
-      const realRemote = check.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] || root
+      // Two calls can race after the lookup but before the async SSH check and
+      // registry.create(). Share the first one so the sidebar never grows two
+      // identical remote workspaces.
+      const inflight = pendingEnters.get(key)
+      if (inflight) return inflight
 
-      const localId = randomUUID()
-      const localDir = paths.workspaceDir(dataDir, localId)
-      await ensureDir(localDir, 0o700)
-      const file = paths.notice(dataDir, localId)
-      await fs.writeFile(file, noticeText(machine, realRemote), { mode: 0o644 })
-
-      const title = titleFor(machine, realRemote, home)
-      let workspaceId = null
-      if (!registry) {
-        throw new Error('工作区服务没准备好，重启一次 DSH。')
+      const task = createRemoteWorkspace({ machine, secret, pool, home, remoteRoot: root, key })
+      pendingEnters.set(key, task)
+      try {
+        return await task
+      } finally {
+        if (pendingEnters.get(key) === task) pendingEnters.delete(key)
       }
-      const workspace = await registry.create(localDir, title)
-      workspaceId = workspace.id
-      const realLocal = await fs.realpath(localDir)
-
-      const meta = {
-        version: 1,
-        machineId: machine.id,
-        host: machine.host,
-        port: machine.port,
-        username: machine.username,
-        remoteRoot: realRemote,
-        title,
-        workspaceId,
-        createdAt: new Date().toISOString(),
-      }
-      await writeJsonAtomic(paths.meta(dataDir, localId), meta, 0o600)
-
-      const binding = {
-        localId,
-        localDir: realLocal,
-        workspaceId,
-        machineId: machine.id,
-        host: machine.host,
-        port: machine.port,
-        username: machine.username,
-        remoteRoot: realRemote,
-        title,
-      }
-      remember(binding)
-      logger?.info?.(`[dsh-remote-ssh] workspace ${title} -> ${realRemote}`)
-      return { ...binding, created: true }
     },
 
     async remove(workspaceId) {

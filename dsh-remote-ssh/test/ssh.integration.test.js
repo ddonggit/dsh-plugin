@@ -204,3 +204,17 @@ test('lists remote directories and creates a reusable workspace', async () => {
     await s.close()
   }
 })
+
+test('two saved servers pointing at the same endpoint keep independent state', async () => {
+  const s = await setup()
+  try {
+    const first = s.machine({ id: 'm-a', name: 'A' })
+    const second = s.machine({ id: 'm-b', name: 'B' })
+    await s.pool.test(first, { password: 'test' })
+    await s.pool.test(second, { password: 'test' })
+    assert.equal(s.pool.stateOf('m-a'), 'connected')
+    assert.equal(s.pool.stateOf('m-b'), 'connected')
+  } finally {
+    await s.close()
+  }
+})

@@ -61,8 +61,9 @@ test('remote sessions carry a sidebar identity marker', () => {
   assert.ok(source.includes('useWorkspaces'), 'badge must resolve the session workspace')
 })
 
-test('one workspace per server: entering does not send a directory', () => {
-  const enterCall = /api\('\/enter',\s*\{\s*method:\s*'POST',\s*body:\s*JSON\.stringify\(\{ machineId: machine\.id \}\)/.test(source)
-  assert.ok(enterCall, 'enter should only send machineId')
-  assert.equal(source.includes("'/ls"), false, 'the removed directory picker must not be called')
+test('remote entry supports the login home and explicit directories', () => {
+  assert.ok(source.includes('const payload = { machineId: machine.id }'), 'enter payload is missing')
+  assert.ok(source.includes('if (path) payload.path = path'), 'enter must forward a selected directory')
+  assert.ok(source.includes('api(`/ls?${query.toString()}`)'), 'directory picker must call /ls')
+  assert.ok(source.includes("'dir.title'"), 'directory picker title is missing')
 })

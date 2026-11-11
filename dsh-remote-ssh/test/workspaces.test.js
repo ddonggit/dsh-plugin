@@ -95,3 +95,29 @@ test('remove drops the registration but keeps the local directory', async () => 
   assert.equal(service.resolveByCwd(binding.localDir), undefined)
   assert.equal(await fs.access(binding.localDir).then(() => true, () => false), true)
 })
+
+test('concurrent enter calls share one workspace registration', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-remote-ssh-race-'))
+  const registry = {
+    count: 0,
+    async create(localDir, title) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      this.count += 1
+      return { id: `ws-${this.count}`, path: localDir, title }
+    },
+    async delete() {},
+  }
+  const service = await createWorkspaceService({ dataDir, registry, logger: { debug() {}, info() {}, warn() {}, error() {} } }).load()
+  const pool = {
+    async exec() {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      return { stdout: '/srv/www\n', stderr: '', code: 0, truncated: false, timedOut: false }
+    },
+  }
+  const machine = { id: 'm1', name: '示例', host: 'h.example.com', port: 22, username: 'root' }
+  const args = { machine, secret: {}, pool, home: '/root', remoteRoot: '/srv/www' }
+  const [first, second] = await Promise.all([service.enter(args), service.enter(args)])
+  assert.equal(registry.count, 1)
+  assert.equal(first.workspaceId, second.workspaceId)
+  assert.equal(service.list('m1').length, 1)
+})

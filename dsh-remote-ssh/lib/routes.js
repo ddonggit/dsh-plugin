@@ -89,6 +89,7 @@ function statusFor(error) {
     case 'NEED_PASSWORD':
     case 'NEED_CODE':
     case 'NEED_PASSPHRASE':
+    case 'AUTH_FAILED':
       return 409
     case 'NOT_A_DIRECTORY':
     case 'PERMISSION_DENIED':
@@ -109,6 +110,12 @@ function statusFor(error) {
     case 'KEY_UNREADABLE':
     case 'NO_AGENT':
       return 400
+    case 'KEY_DELETE_FAILED':
+    case 'PASSWORD_KEY_INVALID':
+    case 'PASSWORD_STORE_FAILED':
+    case 'PASSWORD_STORE_NOT_LOADED':
+    case 'PASSWORD_DECRYPT_FAILED':
+      return 500
     case 'SSH_CLOSED':
       return 409
     default:
@@ -132,12 +139,22 @@ const USER_CODES = new Set([
   'KEY_TOO_LARGE',
   'KEY_MISSING',
   'KEY_UNREADABLE',
+  'KEY_DELETE_FAILED',
+  'PASSWORD_KEY_INVALID',
+  'PASSWORD_STORE_FAILED',
+  'PASSWORD_STORE_NOT_LOADED',
+  'PASSWORD_DECRYPT_FAILED',
   'BAD_JSON',
   'BODY_TOO_LARGE',
   'NOT_FOUND',
   'MACHINE_MISSING',
   'SSH_CLOSED',
   'NO_AGENT',
+  'AUTH_FAILED',
+  'CONNECT_REFUSED',
+  'CONNECT_TIMEOUT',
+  'DNS_FAILED',
+  'SSH_FAILED',
 ])
 
 function sendError(res, error) {
@@ -167,6 +184,7 @@ function publicMachine(machine, { workspaces, pool, secrets }) {
     keyPath: machine.keyPath,
     keyFileName: machine.keyFileName,
     keyBytes: machine.keyBytes,
+    rememberPassword: machine.rememberPassword === true,
     createdAt: machine.createdAt,
     updatedAt: machine.updatedAt,
     status,
@@ -180,10 +198,11 @@ function publicMachine(machine, { workspaces, pool, secrets }) {
   }
 }
 
-export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces, hostkey, audit, config }) {
+export function registerRoutes(ctx, { dataDir, store, secrets, passwords, pool, workspaces, hostkey, audit, config }) {
   const disposers = []
   const pendingTrust = new Set()
   const homes = new Map()
+  const storedPasswords = passwords ?? { async set() {}, async remove() {} }
 
   const origin = ctx.get('webServer')?.getOrigin?.()
   let loopbackOnly = true
@@ -213,6 +232,14 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
     const info = await pool.test(machine, secretFor(machine))
     homes.set(machine.id, info.home)
     return info.home
+  }
+
+  function requireUsableSecret(machine, action) {
+    const secret = secretFor(machine)
+    if (machine.auth === 'password' && !secret.password) {
+      throw Object.assign(new Error(`先点「连接」，再${action}。`), { code: 'NEED_PASSWORD' })
+    }
+    return secret
   }
 
   const add = (method, suffix, handler) => {
@@ -253,6 +280,7 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
         await pool.disconnect(machine.id)
         secrets.delete(machine.id)
         homes.delete(machine.id)
+        await storedPasswords.remove(machine.id)
         await store.removeMachine(machine.id)
         return sendJson(res, 200, { ok: true, removed: true })
       }
@@ -268,7 +296,12 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
         ...(body.machine ?? {}),
         keyUpload: body.machine?.keyUpload,
       })
-      if (body.machine?.password) secrets.set(machine.id, { password: String(body.machine.password) })
+      if (body.machine?.password) {
+        secrets.set(machine.id, { ...secretFor(machine), password: String(body.machine.password) })
+      }
+      if (machine.auth !== 'password' || machine.rememberPassword !== true) {
+        await storedPasswords.remove(machine.id)
+      }
       homes.delete(machine.id)
       return sendJson(res, 200, { ok: true, machine: publicMachine(machine, { workspaces, pool, secrets }) })
     } catch (error) {
@@ -277,22 +310,74 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
   })
 
   add('POST', '/connect', async (req, res) => {
+    const startedAt = Date.now()
+    let enteredPassword = null
     try {
       const body = await readJson(req)
       const machine = await requireMachine(body.machineId)
+      enteredPassword = typeof body.password === 'string' ? body.password : null
       const secret = { ...secretFor(machine) }
-      if (typeof body.password === 'string') secret.password = body.password
+      if (enteredPassword !== null) secret.password = enteredPassword
       if (typeof body.code === 'string') secret.code = body.code
       if (typeof body.keyPassphrase === 'string') secret.passphrase = body.keyPassphrase
       if (body.trustHostKey === true || pendingTrust.has(machine.id)) secret.trustHostKey = true
       if (machine.auth === 'password' && !secret.password) {
         throw Object.assign(new Error('这台服务器需要密码。'), { code: 'NEED_PASSWORD' })
       }
+
+      let info
+      try {
+        info = await pool.test(machine, secret)
+      } catch (error) {
+        // Keep only the intermediate state that the follow-up dialog needs
+        // (code / passphrase / host-key trust). A rejected password must not
+        // stay in memory, otherwise /state stops advertising "needs password"
+        // and the UI can never open the password prompt again.
+        if (['NEED_CODE', 'NEED_PASSPHRASE', 'HOSTKEY_MISMATCH'].includes(error?.code)) {
+          secrets.set(machine.id, secret)
+        } else {
+          secrets.delete(machine.id)
+        }
+        if (error?.code === 'AUTH_FAILED' && machine.auth === 'password' && enteredPassword) {
+          await storedPasswords.remove(machine.id).catch(() => {})
+        }
+        audit.record({
+          action: 'connect',
+          machineId: machine.id,
+          host: machine.host,
+          outcome: 'error',
+          code: error?.code ?? 'UNKNOWN',
+          durationMs: Date.now() - startedAt,
+        })
+        throw error
+      }
+
       secrets.set(machine.id, secret)
-      const info = await pool.test(machine, secret)
+      let passwordWarning = ''
+      if (machine.auth === 'password') {
+        try {
+          if (machine.rememberPassword === true) {
+            if (enteredPassword) await storedPasswords.set(machine.id, enteredPassword)
+          } else {
+            await storedPasswords.remove(machine.id)
+          }
+        } catch {
+          // Authentication succeeded. Do not turn a password-save failure into
+          // a failed connection; the user can retry saving from the editor.
+          passwordWarning = '连接成功，但密码没能保存到本机；下次启动后需要重新输入。'
+        }
+      }
       pendingTrust.delete(machine.id)
       homes.set(machine.id, info.home)
-      sendJson(res, 200, { ok: true, status: 'connected', home: info.home, hostname: info.hostname })
+      audit.record({
+        action: 'connect',
+        machineId: machine.id,
+        host: machine.host,
+        outcome: 'ok',
+        code: info.code,
+        durationMs: Date.now() - startedAt,
+      })
+      sendJson(res, 200, { ok: true, status: 'connected', home: info.home, hostname: info.hostname, warning: passwordWarning || undefined })
     } catch (error) {
       sendError(res, error)
     }
@@ -302,18 +387,18 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
     try {
       const body = await readJson(req)
       const machine = await requireMachine(body.machineId)
-      if (!secrets.has(machine.id)) {
-        throw Object.assign(new Error('先点「连接」，再进入服务器。'), { code: 'NEED_PASSWORD' })
-      }
+      const secret = requireUsableSecret(machine, '进入服务器')
       const home = await homeOf(machine)
       // One workspace per server: the remote root is always the login home, so
       // the sidebar shows a single group named after the machine. The model can
       // still `cd` anywhere through remote_exec's cwd.
+      const selectedPath = typeof body.path === 'string' ? body.path.trim() : ''
       const binding = await workspaces.enter({
         machine,
-        secret: secretFor(machine),
+        secret,
         pool,
         home,
+        remoteRoot: selectedPath || undefined,
       })
       sendJson(res, 200, {
         ok: true,
@@ -331,12 +416,10 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
     try {
       const url = new URL(req.url, 'http://localhost')
       const machine = await requireMachine(url.searchParams.get('machineId'))
-      if (!secrets.has(machine.id)) {
-        throw Object.assign(new Error('先点「连接」，再选目录。'), { code: 'NEED_PASSWORD' })
-      }
+      const secret = requireUsableSecret(machine, '选目录')
       const home = await homeOf(machine)
       const target = normalizeRemotePath(url.searchParams.get('path'), home)
-      const listing = await listDirectories(pool, machine, secretFor(machine), target)
+      const listing = await listDirectories(pool, machine, secret, target)
       sendJson(res, 200, { ok: true, ...listing })
     } catch (error) {
       sendError(res, error)

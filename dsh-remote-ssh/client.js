@@ -27,6 +27,7 @@ window.__ModuleLoader__.load({
       'panel.status.password': '需要密码',
       'panel.status.key': '需要密钥文件',
       'panel.action.enter': '进入',
+      'panel.action.directory': '选择目录',
       'panel.action.connect': '连接',
       'panel.action.chooseKey': '选择密钥',
       'panel.action.edit': '编辑',
@@ -53,7 +54,9 @@ window.__ModuleLoader__.load({
       'form.auth.password': '密码',
       'form.auth.key': '密钥文件',
       'form.password': '登录密码',
-      'form.password.hint': '只保存在内存，DSH 重启后要再输一次。',
+      'form.password.hint': '默认只保存在内存；勾选下面选项后加密保存在本机。',
+      'form.rememberPassword': '记住密码',
+      'form.rememberPassword.hint': '加密保存在本机，DSH 重启后不用再输。',
       'form.key': '密钥文件',
       'form.key.choose': '选择文件',
       'form.key.drop': '或把 .pem 拖进来',
@@ -75,6 +78,15 @@ window.__ModuleLoader__.load({
       'form.required': '地址和用户名要填。',
       'form.bigKey': '密钥文件太大了，正常的 .pem 只有几 KB。',
       'form.badKey': '这个文件读不出来，换成 .pem 或 id_rsa 这种文本密钥。',
+      'dir.title': '选择远程目录',
+      'dir.desc': '在哪个目录进入，就会为它创建一个独立的远程工作区。',
+      'dir.path': '目录',
+      'dir.up': '上一级',
+      'dir.enter': '在这里进入',
+      'dir.loading': '正在读取目录…',
+      'dir.empty': '这里没有子目录。',
+      'dir.truncated': '目录太多，只显示前 200 个。',
+      'dir.refresh': '重新读取',
       'auth.password.title': '输入登录密码',
       'auth.password.desc': '只保存在内存，DSH 重启后要再输一次。',
       'auth.code.title': '还要一个动态验证码',
@@ -124,6 +136,7 @@ window.__ModuleLoader__.load({
       'panel.status.password': 'Password needed',
       'panel.status.key': 'Key file needed',
       'panel.action.enter': 'Open',
+      'panel.action.directory': 'Choose folder',
       'panel.action.connect': 'Connect',
       'panel.action.chooseKey': 'Choose key',
       'panel.action.edit': 'Edit',
@@ -150,7 +163,9 @@ window.__ModuleLoader__.load({
       'form.auth.password': 'Password',
       'form.auth.key': 'Key file',
       'form.password': 'Password',
-      'form.password.hint': 'Kept in memory only; asked again after DSH restarts.',
+      'form.password.hint': 'Kept in memory by default; check the option below to encrypt it on this machine.',
+      'form.rememberPassword': 'Remember password',
+      'form.rememberPassword.hint': 'Encrypted on this machine; no need to re-enter after DSH restarts.',
       'form.key': 'Key file',
       'form.key.choose': 'Choose file',
       'form.key.drop': 'or drop a .pem here',
@@ -172,6 +187,15 @@ window.__ModuleLoader__.load({
       'form.required': 'Address and user are required.',
       'form.bigKey': 'That key file is too large; a normal .pem is a few KB.',
       'form.badKey': 'Cannot read that file; use a text key such as .pem or id_rsa.',
+      'dir.title': 'Choose a remote folder',
+      'dir.desc': 'Opening a folder creates a separate remote workspace for it.',
+      'dir.path': 'Folder',
+      'dir.up': 'Parent folder',
+      'dir.enter': 'Open this folder',
+      'dir.loading': 'Reading folders…',
+      'dir.empty': 'No subfolders here.',
+      'dir.truncated': 'Too many folders; only the first 200 are shown.',
+      'dir.refresh': 'Reload',
       'auth.password.title': 'Enter the login password',
       'auth.password.desc': 'Kept in memory only; asked again after DSH restarts.',
       'auth.code.title': 'One more code',
@@ -548,14 +572,16 @@ window.__ModuleLoader__.load({
       }, [])
 
       const enter = useCallback(
-        async (machine) => {
+        async (machine, path) => {
           setBusy(machine.id)
           setError('')
           try {
             if (machine.status !== 'connected') {
               await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
             }
-            const data = await api('/enter', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+            const payload = { machineId: machine.id }
+            if (path) payload.path = path
+            const data = await api('/enter', { method: 'POST', body: JSON.stringify(payload) })
             setNotice({ title: data.title })
             const ui = services?.uiWorkspace
             if (ui?.connectWorkspace) {
@@ -567,7 +593,9 @@ window.__ModuleLoader__.load({
             }
             await store.refresh()
           } catch (e) {
-            if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => enter(machine))
+            if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => enter(machine, path))
+            else if (e.code === 'AUTH_FAILED' && machine.auth === 'password') openAuth(machine, 'NEED_PASSWORD', () => enter(machine, path))
+            else if (['KEY_MISSING', 'KEY_UNREADABLE', 'KEY_INVALID'].includes(e.code)) openForm(machine)
             else setError(e.message)
           } finally {
             setBusy('')
@@ -585,12 +613,43 @@ window.__ModuleLoader__.load({
             await store.refresh()
           } catch (e) {
             if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => connect(machine))
+            else if (e.code === 'AUTH_FAILED' && machine.auth === 'password') openAuth(machine, 'NEED_PASSWORD', () => connect(machine))
+            else if (['KEY_MISSING', 'KEY_UNREADABLE', 'KEY_INVALID'].includes(e.code)) openForm(machine)
             else setError(e.message)
           } finally {
             setBusy('')
           }
         },
-        [openAuth],
+        [openAuth, openForm],
+      )
+
+      const openDirectory = useCallback(
+        async (machine) => {
+          setBusy(machine.id)
+          setError('')
+          try {
+            if (machine.status !== 'connected') {
+              await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+              await store.refresh()
+            }
+            dialogStore.set({
+              kind: 'directory',
+              machine,
+              onPick: (path) => {
+                dialogStore.close()
+                void enter(machine, path)
+              },
+            })
+          } catch (e) {
+            if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => openDirectory(machine))
+            else if (e.code === 'AUTH_FAILED' && machine.auth === 'password') openAuth(machine, 'NEED_PASSWORD', () => openDirectory(machine))
+            else if (['KEY_MISSING', 'KEY_UNREADABLE', 'KEY_INVALID'].includes(e.code)) openForm(machine)
+            else setError(e.message)
+          } finally {
+            setBusy('')
+          }
+        },
+        [enter, openAuth, openForm],
       )
 
       const primary = (machine) => {
@@ -642,6 +701,11 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'dshr-item-actions' },
               primary(machine),
+              h(
+                Btn,
+                { kind: 'secondary', onClick: () => void openDirectory(machine), disabled: busy === machine.id },
+                text(t, 'panel.action.directory'),
+              ),
               h(IconBtn, { label: text(t, 'panel.action.edit'), onClick: () => openForm(machine) }, h(IconEdit, { size: 15 })),
               h(
                 IconBtn,
@@ -825,6 +889,7 @@ window.__ModuleLoader__.load({
         keyPath: machine?.keyPath || '',
         password: '',
         passphrase: '',
+        rememberPassword: machine?.rememberPassword === true,
       }))
       const [port, setPort] = useState(machine?.port && machine.port !== 22 ? String(machine.port) : '')
       const [advanced, setAdvanced] = useState(false)
@@ -873,12 +938,15 @@ window.__ModuleLoader__.load({
             username: form.username,
             auth: form.auth,
             port: port ? Number(port) : undefined,
+            rememberPassword: form.auth === 'password' ? form.rememberPassword : false,
           }
           if (form.auth === 'key') {
             machineBody.keySource = form.keySource
             if (form.keySource === 'path') machineBody.keyPath = form.keyPath
-            if (form.keyFileName) machineBody.keyFileName = form.keyFileName
-            if (form.keyBytes) machineBody.keyBytes = form.keyBytes
+            // Send empty values too: clearing the key in the editor must tell
+            // the host to delete the stored private-key file.
+            machineBody.keyFileName = form.keyFileName
+            machineBody.keyBytes = form.keyBytes
           }
           if (form.password) machineBody.password = form.password
           if (keyUpload) machineBody.keyUpload = keyUpload
@@ -979,18 +1047,33 @@ window.__ModuleLoader__.load({
               { label: text(t, 'form.password'), hint: text(t, 'form.password.hint') },
               h(
                 'div',
-                { className: 'dshr-input-row' },
-                h('input', {
-                  className: 'dshr-input',
-                  type: showPassword ? 'text' : 'password',
-                  value: form.password,
-                  autoComplete: 'new-password',
-                  onChange: (event) => set({ password: event.target.value }),
-                }),
+                { className: 'dshr-password-block' },
                 h(
-                  'button',
-                  { type: 'button', className: 'dshr-link', onClick: () => setShowPassword(!showPassword) },
-                  showPassword ? '隐藏' : '显示',
+                  'div',
+                  { className: 'dshr-input-row' },
+                  h('input', {
+                    className: 'dshr-input',
+                    type: showPassword ? 'text' : 'password',
+                    value: form.password,
+                    autoComplete: 'new-password',
+                    onChange: (event) => set({ password: event.target.value }),
+                  }),
+                  h(
+                    'button',
+                    { type: 'button', className: 'dshr-link', onClick: () => setShowPassword(!showPassword) },
+                    showPassword ? '隐藏' : '显示',
+                  ),
+                ),
+                h(
+                  'label',
+                  { className: 'dshr-check' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: form.rememberPassword,
+                    onChange: (event) => set({ rememberPassword: event.target.checked }),
+                  }),
+                  h('span', null, text(t, 'form.rememberPassword')),
+                  h('span', { className: 'dshr-field-hint' }, text(t, 'form.rememberPassword.hint')),
                 ),
               ),
             )
@@ -1083,7 +1166,10 @@ window.__ModuleLoader__.load({
                     {
                       type: 'button',
                       className: 'dshr-link',
-                      onClick: () => set({ keySource: form.keySource === 'path' ? 'stored' : 'path' }),
+                      onClick: () => {
+                        const next = form.keySource === 'path' ? 'stored' : 'path'
+                        set(next === 'stored' ? { keySource: next, keyFileName: '', keyBytes: 0 } : { keySource: next })
+                      },
                     },
                     form.keySource === 'path' ? text(t, 'form.keySource.toUpload') : text(t, 'form.keySource.toPath'),
                   )
@@ -1195,6 +1281,110 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function DirectoryDialog({ machine, onPick, t }) {
+      const [listing, setListing] = useState(null)
+      const [path, setPath] = useState('')
+      const [error, setError] = useState('')
+      const [busy, setBusy] = useState(false)
+
+      const load = useCallback(
+        async (target) => {
+          setBusy(true)
+          setError('')
+          try {
+            const query = new URLSearchParams({ machineId: machine.id, path: target || '' })
+            const data = await api(`/ls?${query.toString()}`)
+            setListing(data)
+            setPath(data.path || target || '')
+          } catch (e) {
+            setError(e.message)
+          } finally {
+            setBusy(false)
+          }
+        },
+        [machine.id],
+      )
+
+      useEffect(() => {
+        void load('')
+      }, [load])
+
+      const current = String(listing?.path || path || '')
+      const parent = (() => {
+        if (!current || current === '/') return '/'
+        const index = current.lastIndexOf('/')
+        return index <= 0 ? '/' : current.slice(0, index)
+      })()
+      const childPath = (name) => (current.endsWith('/') ? `${current}${name}` : `${current}/${name}`)
+
+      return h(
+        'form',
+        {
+          className: 'dshr-form',
+          onSubmit: (event) => {
+            event.preventDefault()
+            const chosen = path.trim() || current
+            if (chosen) onPick?.(chosen)
+          },
+        },
+        h('h2', { className: 'dshr-sheet-title' }, text(t, 'dir.title')),
+        h('p', { className: 'dshr-sheet-desc' }, text(t, 'dir.desc')),
+        h(
+          Field,
+          { label: text(t, 'dir.path') },
+          h(
+            'div',
+            { className: 'dshr-dir-path-row' },
+            h('input', {
+              className: 'dshr-input',
+              value: path,
+              autoCapitalize: 'none',
+              autoCorrect: 'off',
+              spellCheck: false,
+              onChange: (event) => setPath(event.target.value),
+            }),
+            h(Btn, { kind: 'secondary', onClick: () => void load(parent), disabled: busy || current === '/' }, text(t, 'dir.up')),
+            h(Btn, { kind: 'secondary', onClick: () => void load(path), disabled: busy }, text(t, 'dir.refresh')),
+          ),
+        ),
+        busy
+          ? h('p', { className: 'dshr-field-hint' }, text(t, 'dir.loading'))
+          : listing
+            ? h(
+                'div',
+                { className: 'dshr-dir-list' },
+                listing.entries?.length
+                  ? listing.entries.map((entry) =>
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dshr-dir-item',
+                          key: entry,
+                          onClick: () => void load(childPath(entry)),
+                        },
+                        h(IconChevron, { size: 13 }),
+                        h('span', null, entry),
+                      ),
+                    )
+                  : h('p', { className: 'dshr-field-hint' }, text(t, 'dir.empty')),
+              )
+            : null,
+        listing?.truncated ? h('p', { className: 'dshr-field-hint' }, text(t, 'dir.truncated')) : null,
+        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        h(
+          'div',
+          { className: 'dshr-sheet-actions' },
+          h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'auth.cancel')),
+          h(
+            'button',
+            { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy || !path.trim() },
+            text(t, 'dir.enter'),
+          ),
+        ),
+      )
+    }
+
     function modeOf(code) {
       if (code === 'NEED_CODE') return 'code'
       if (code === 'NEED_PASSPHRASE') return 'passphrase'
@@ -1279,7 +1469,9 @@ window.__ModuleLoader__.load({
             ? h(MachineForm, { machine: dialog.machine, onDone: dialog.onDone, t })
             : dialog.kind === 'auth'
               ? h(AuthDialog, { machine: dialog.machine, code: dialog.code, after: dialog.after, t })
-              : h(ConfirmDialog, { machine: dialog.machine, onDone: dialog.onDone, t }),
+              : dialog.kind === 'directory'
+                ? h(DirectoryDialog, { machine: dialog.machine, onPick: dialog.onPick, t })
+                : h(ConfirmDialog, { machine: dialog.machine, onDone: dialog.onDone, t }),
         ),
       )
     }
@@ -1435,6 +1627,16 @@ window.__ModuleLoader__.load({
 .dshr-input{height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-specific-input-major);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
 .dshr-input:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;border-color:transparent}
 .dshr-input-row{display:flex;align-items:center;gap:8px}
+.dshr-password-block{display:flex;flex-direction:column;gap:7px}
+.dshr-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
+.dshr-check input{width:13px;height:13px;margin:0}
+.dshr-check .dshr-field-hint{flex-basis:100%;margin-left:19px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dshr-dir-path-row{display:flex;align-items:center;gap:6px}
+.dshr-dir-path-row .dshr-input{flex:1;min-width:0}
+.dshr-dir-list{display:flex;flex-direction:column;gap:1px;max-height:230px;overflow:auto;padding:4px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
+.dshr-dir-item{display:flex;align-items:center;gap:6px;width:100%;min-height:27px;padding:0 8px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer}
+.dshr-dir-item:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dshr-dir-item svg{flex:none;transform:rotate(-90deg);opacity:.7}
 .dshr-segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
 .dshr-segment{height:26px;padding:0 12px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-strong-12);cursor:pointer}
 .dshr-segment.active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft)}

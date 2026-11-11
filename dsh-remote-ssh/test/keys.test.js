@@ -44,3 +44,10 @@ test('sanitizeFileName keeps only a basename', () => {
   assert.equal(sanitizeFileName(''), 'key.pem')
   assert.equal(sanitizeFileName('a b.pem'), 'a_b.pem')
 })
+
+test('surfaces a real unlink failure instead of pretending the key is gone', async () => {
+  const dir = await tempDir()
+  const target = paths.keyFile(dir, 'machine-2')
+  await fs.mkdir(target, { recursive: true })
+  await assert.rejects(() => removeKey(dir, 'machine-2'), (error) => error.code === 'KEY_DELETE_FAILED')
+})

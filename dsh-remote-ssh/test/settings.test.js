@@ -99,3 +99,23 @@ test('reloading reads the same machines', async () => {
   await second.load()
   assert.equal(second.list().length, 1)
 })
+
+test('clearing a stored key name removes the private key file', async () => {
+  const dir = await tempDir()
+  const store = createMachineStore(dir)
+  await store.load()
+  const machine = await store.saveMachine({ host: 'h.example.com', keyUpload: { name: 'k.pem', text: FAKE_KEY } })
+  assert.equal(await fs.access(paths.keyFile(dir, machine.id)).then(() => true, () => false), true)
+
+  await store.saveMachine({ id: machine.id, auth: 'key', keySource: 'stored', keyFileName: '', keyBytes: 0 })
+  assert.equal(await fs.access(paths.keyFile(dir, machine.id)).then(() => true, () => false), false)
+})
+
+
+test('normalizeMachineInput persists rememberPassword only for password auth', () => {
+  const password = normalizeMachineInput({ host: 'h.example.com', auth: 'password', rememberPassword: true })
+  assert.equal(password.rememberPassword, true)
+  const key = normalizeMachineInput({ host: 'h.example.com', auth: 'key', rememberPassword: true, keyUpload: { text: 'x' } })
+  assert.equal(key.rememberPassword, false)
+  assert.equal(normalizeMachineInput({ id: 'x', host: 'h.example.com', auth: 'password' }, { id: 'x', rememberPassword: true }).rememberPassword, true)
+})

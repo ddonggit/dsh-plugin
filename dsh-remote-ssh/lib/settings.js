@@ -92,12 +92,16 @@ export function normalizeMachineInput(input = {}, existing) {
   const auth = ['password', 'key', 'agent'].includes(input.auth) ? input.auth : existing?.auth ?? 'password'
   const name = String(input.name ?? existing?.name ?? '').trim().slice(0, 60) || host
 
+  const rememberPassword = auth === 'password' && (
+    input.rememberPassword === undefined ? existing?.rememberPassword === true : input.rememberPassword === true
+  )
   const machine = {
     name,
     host,
     port,
     username,
     auth,
+    rememberPassword,
   }
 
   if (auth === 'key') {
@@ -211,6 +215,12 @@ export function createMachineStore(dataDir) {
         machine.keyBytes = saved.keyBytes
       }
 
+      // Clearing the file name in the editor is an explicit request to remove
+      // the stored credential, not just hide it. Without this the old private
+      // key stays on disk and can still be used by the SSH pool.
+      if (machine.auth === 'key' && machine.keySource === 'stored' && !machine.keyFileName && !input.keyUpload?.text) {
+        await removeKey(dataDir, id)
+      }
       if (machine.auth !== 'key' || machine.keySource !== 'stored') {
         await removeKey(dataDir, id)
         if (machine.auth !== 'key') {
@@ -232,9 +242,11 @@ export function createMachineStore(dataDir) {
       await store.load()
       const index = state.machines.findIndex((machine) => machine.id === id)
       if (index < 0) return false
+      // Remove the credential before committing the list. If unlink fails, keep
+      // the machine visible so the user can retry instead of orphaning a key.
+      await removeKey(dataDir, id)
       state.machines.splice(index, 1)
       await store.persist()
-      await removeKey(dataDir, id)
       return true
     },
   }

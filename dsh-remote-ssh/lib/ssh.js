@@ -21,10 +21,31 @@ const PASSWORD_PROMPT = /password|passphrase|密码/i
  * the entry and the next call reconnects with whatever secret is still in memory.
  */
 export function createPool({ dataDir, hostkey, logger }) {
+  // One pool entry per configured machine, not per host tuple. Two saved
+  // servers may legitimately point at the same host with different accounts or
+  // credentials; sharing a client between them would mix identities and make
+  // the panel report the second server as permanently disconnected.
   const entries = new Map()
+  const pending = new Map()
+  const generations = new Map()
 
   function poolKey(machine) {
-    return `${machine.host}:${machine.port}:${machine.username}`
+    return String(machine.id ?? `${machine.host}:${machine.port}:${machine.username}`)
+  }
+
+  function generationOf(key) {
+    return generations.get(key) ?? 0
+  }
+
+  function connectionSignature(machine) {
+    return JSON.stringify([
+      machine.host,
+      machine.port,
+      machine.username,
+      machine.auth,
+      machine.keySource ?? '',
+      machine.keyPath ?? '',
+    ])
   }
 
   async function loadPrivateKey(machine, secret) {
@@ -41,9 +62,36 @@ export function createPool({ dataDir, hostkey, logger }) {
 
   async function connect(machine, secret = {}) {
     const key = poolKey(machine)
+    const signature = connectionSignature(machine)
+    const generation = generationOf(key)
     const existing = entries.get(key)
-    if (existing?.ready) return existing.client
+    if (existing?.ready && existing.signature === signature) return existing.client
+    if (existing) {
+      try {
+        existing.client.end()
+      } catch {
+        /* ignore */
+      }
+      existing.ready = false
+      entries.delete(key)
+    }
 
+    // Concurrent callers (double click, two workspaces, panel + tool) must share
+    // one handshake. Otherwise the later client overwrites the first entry and
+    // leaks a live connection.
+    const inflight = pending.get(key)
+    if (inflight) return inflight
+
+    const task = openConnection(machine, secret, key, signature, generation)
+    pending.set(key, task)
+    try {
+      return await task
+    } finally {
+      if (pending.get(key) === task) pending.delete(key)
+    }
+  }
+
+  async function openConnection(machine, secret, key, signature, generation) {
     const config = {
       host: machine.host,
       port: machine.port,
@@ -131,19 +179,29 @@ export function createPool({ dataDir, hostkey, logger }) {
       client.connect(config)
     })
 
-    const entry = { client, ready: true, machineId: machine.id }
+    // The machine may have been deleted while the handshake was in flight.
+    // Never publish that late client or it becomes an unreferenced, live SSH
+    // session that disconnect() can no longer reach.
+    if (generationOf(key) !== generation) {
+      try {
+        client.end()
+      } catch {
+        /* ignore */
+      }
+      throw userError('SSH_CLOSED', '连接已经取消，重新连接一下。')
+    }
+
+    const entry = { client, ready: true, machineId: machine.id, signature }
     entries.set(key, entry)
     client.once('close', () => {
       entry.ready = false
       if (entries.get(key) === entry) entries.delete(key)
     })
-    logger?.debug?.(`[dsh-remote-ssh] connected ${key}`)
+    logger?.debug?.(`[dsh-remote-ssh] connected ${machine.host}:${machine.port}`)
     return client
   }
 
   async function ensure(machine, secret) {
-    const entry = entries.get(poolKey(machine))
-    if (entry?.ready) return entry.client
     return connect(machine, secret)
   }
 
@@ -241,24 +299,27 @@ export function createPool({ dataDir, hostkey, logger }) {
       return await run(client, command, timeoutMs, options.signal)
     },
     stateOf(machineId) {
-      for (const entry of entries.values()) {
-        if (entry.machineId === machineId && entry.ready) return 'connected'
-      }
-      return 'idle'
+      return entries.get(String(machineId))?.ready ? 'connected' : 'idle'
     },
     async disconnect(machineId) {
-      for (const [key, entry] of entries) {
-        if (entry.machineId !== machineId) continue
-        try {
-          entry.client.end()
-        } catch {
-          /* ignore */
-        }
-        entry.ready = false
-        entries.delete(key)
+      const key = String(machineId)
+      generations.set(key, generationOf(key) + 1)
+      pending.delete(key)
+      const entry = entries.get(key)
+      if (!entry) return
+      try {
+        entry.client.end()
+      } catch {
+        /* ignore */
       }
+      entry.ready = false
+      entries.delete(key)
     },
     disposeAll() {
+      for (const key of new Set([...entries.keys(), ...pending.keys()])) {
+        generations.set(key, generationOf(key) + 1)
+      }
+      pending.clear()
       for (const entry of entries.values()) {
         try {
           entry.client.end()

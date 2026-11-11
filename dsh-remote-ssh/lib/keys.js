@@ -63,7 +63,7 @@ export async function removeKey(dataDir, machineId) {
     return true
   } catch (error) {
     if (error?.code === 'ENOENT') return false
-    return false
+    throw new KeyError('密钥文件删除失败，检查一下数据目录权限。', 'KEY_DELETE_FAILED')
   }
 }
 

@@ -68,10 +68,13 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
           const machine = store.get(binding.machineId)
           if (!machine) throw userError('MACHINE_MISSING', '这台服务器已经从面板里删掉了，回面板重新添加。')
 
-          const secret = secrets.get(machine.id)
-          if (!secret) {
+          const storedSecret = secrets.get(machine.id)
+          if (machine.auth === 'password' && !storedSecret?.password) {
             throw userError('NEED_PASSWORD', '这台服务器需要先连接一次，回到左侧栏「远程」面板点「连接」。')
           }
+          // Key/agent machines can reconnect after a DSH restart without an
+          // interactive step; only password machines need a live secret.
+          const secret = storedSecret ?? {}
 
           const command = String(args?.command ?? '')
           if (!command.trim()) throw userError('EMPTY_COMMAND', '命令是空的。')
@@ -117,6 +120,7 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
               code: error?.code ?? 'UNKNOWN',
               durationMs: Date.now() - startedAt,
               risky: risk.risky,
+              commandHash: audit.commandHash?.(command),
             })
             throw error
           }
@@ -143,6 +147,7 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
             timedOut: result.timedOut,
             risky: risk.risky,
             confirmed,
+            commandHash: audit.commandHash?.(command),
           })
 
           return { text }

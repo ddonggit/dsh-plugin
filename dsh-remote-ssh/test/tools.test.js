@@ -16,7 +16,7 @@ const BINDING = {
 
 const MACHINE = { id: 'm1', host: 'h.example.com', port: 22, username: 'root', auth: 'password', name: '示例' }
 
-function setup({ exec, secret = { password: 'p' }, answer = '执行', config = { requireConfirm: true } } = {}) {
+function setup({ exec, secret = { password: 'p' }, machine = MACHINE, answer = '执行', config = { requireConfirm: true } } = {}) {
   const registered = []
   const guards = []
   const audits = []
@@ -45,10 +45,10 @@ function setup({ exec, secret = { password: 'p' }, answer = '执行', config = {
   if (secret) secrets.set('m1', secret)
   const tools = registerTools(ctx, {
     workspaces: { resolveByCwd: (cwd) => (cwd === BINDING.localDir ? BINDING : undefined) },
-    store: { get: (id) => (id === 'm1' ? MACHINE : undefined) },
+    store: { get: (id) => (id === 'm1' ? machine : undefined) },
     secrets,
     pool: { exec: exec ?? (async () => ({ stdout: 'ok\n', stderr: '', code: 0, truncated: false, timedOut: false })) },
-    audit: { record: (entry) => audits.push(entry) },
+    audit: { record: (entry) => audits.push(entry), commandHash: () => 'command-hash' },
     config,
   })
   const call = (args) => registered[0].definition.execute(args, {
@@ -153,4 +153,28 @@ test('local tools are blocked only inside remote workspaces', () => {
   assert.equal(guards[0](local), undefined)
   assert.match(guards[0](remote), /远程工作区/)
   assert.equal(guards[0](remoteOther), undefined)
+})
+
+
+test('key machines can reconnect without an in-memory secret after restart', async () => {
+  let received
+  const keyMachine = { ...MACHINE, auth: 'key', keySource: 'stored', keyFileName: 'k.pem' }
+  const { call } = setup({
+    secret: null,
+    machine: keyMachine,
+    exec: async (machine, secret) => {
+      received = secret
+      return { stdout: 'ok\n', stderr: '', code: 0, truncated: false, timedOut: false }
+    },
+  })
+  const value = await call({ command: 'ls' })
+  assert.deepEqual(received, {})
+  assert.match(value.text, /exit code: 0/)
+})
+
+test('audit entries carry a command hash but never the command text', async () => {
+  const { call, audits } = setup()
+  await call({ command: 'echo secret-command' })
+  assert.equal(audits[0].commandHash, 'command-hash')
+  assert.equal(JSON.stringify(audits[0]).includes('secret-command'), false)
 })
