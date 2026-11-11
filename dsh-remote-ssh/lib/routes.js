@@ -105,6 +105,12 @@ function statusFor(error) {
     case 'NOT_FOUND':
     case 'MACHINE_MISSING':
       return 404
+    case 'KEY_MISSING':
+    case 'KEY_UNREADABLE':
+    case 'NO_AGENT':
+      return 400
+    case 'SSH_CLOSED':
+      return 409
     default:
       return 502
   }

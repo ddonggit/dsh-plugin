@@ -410,7 +410,9 @@ window.__ModuleLoader__.load({
             await load()
             return data
           } catch (e) {
-            if (e.code === 'NEED_CODE') {
+            if (e.code === 'NEED_PASSWORD') {
+              setAuthPrompt({ machine, mode: 'password', value: '', trust: false })
+            } else if (e.code === 'NEED_CODE') {
               setAuthPrompt({ machine, mode: 'code', value: '', trust: false })
             } else if (e.code === 'NEED_PASSPHRASE') {
               setAuthPrompt({ machine, mode: 'passphrase', value: '', trust: false })
@@ -442,9 +444,31 @@ window.__ModuleLoader__.load({
           }
           return
         }
-        const extra = mode === 'code' ? { code: value } : { keyPassphrase: value }
+        const extra =
+          mode === 'code' ? { code: value } : mode === 'password' ? { password: value } : { keyPassphrase: value }
         await connect(machine, extra)
       }, [authPrompt, connect, load])
+
+      // Key and agent machines can connect without asking anything, so one
+      // click still gets the user into the server after a DSH restart.
+      const enterOrConnect = useCallback(
+        async (machine, path) => {
+          try {
+            if (machine.status !== 'connected') {
+              await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+            }
+            await enter(machine.id, path)
+          } catch (e) {
+            if (e.code === 'NEED_PASSWORD') {
+              setAuthPrompt({ machine, mode: 'password', value: '', trust: false })
+              return
+            }
+            setError(e.message)
+            setBusy('')
+          }
+        },
+        [enter],
+      )
 
       const openPicker = useCallback(async (machine, path) => {
         setPicker({ machine, path: path || '', entries: [], truncated: false, loading: true, manual: '' })
@@ -568,10 +592,12 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'dshr-actions' },
-                    machine.status === 'connected'
-                      ? h('button', { className: 'dshr-btn primary', onClick: () => void enter(machine.id), disabled: busy !== '' }, busy === 'enter' ? '正在进入…' : '进入服务器')
-                      : h('button', { className: 'dshr-btn primary', onClick: () => void connect(machine), disabled: busy !== '' }, busy === `connect:${machine.id}` ? '正在连接…' : '连接'),
-                    machine.status === 'connected'
+                    machine.needs === 'key'
+                      ? h('button', { className: 'dshr-btn primary', onClick: () => setView({ kind: 'form', machine }) }, '选择密钥')
+                      : machine.status === 'connected' || machine.auth !== 'password'
+                        ? h('button', { className: 'dshr-btn primary', onClick: () => void enterOrConnect(machine), disabled: busy !== '' }, busy === 'enter' ? '正在进入…' : '进入服务器')
+                        : h('button', { className: 'dshr-btn primary', onClick: () => void connect(machine), disabled: busy !== '' }, busy === `connect:${machine.id}` ? '正在连接…' : '连接'),
+                    machine.status === 'connected' || machine.auth !== 'password'
                       ? h('button', { className: 'dshr-btn', onClick: () => void openPicker(machine, machine.workspaces?.[0]?.remoteRoot) }, '换个目录…')
                       : null,
                     h('button', { className: 'dshr-btn', onClick: () => setView({ kind: 'form', machine }) }, '编辑'),
@@ -603,7 +629,17 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dshr-dialog' },
-                h('h3', null, authPrompt.mode === 'code' ? '还要一个动态验证码' : authPrompt.mode === 'passphrase' ? '这把密钥设了密码' : '这台服务器和上次连的不一样'),
+                h(
+                  'h3',
+                  null,
+                  authPrompt.mode === 'code'
+                    ? '还要一个动态验证码'
+                    : authPrompt.mode === 'passphrase'
+                      ? '这把密钥设了密码'
+                      : authPrompt.mode === 'password'
+                        ? '输入登录密码'
+                        : '这台服务器和上次连的不一样',
+                ),
                 h(
                   'p',
                   null,
@@ -611,12 +647,16 @@ window.__ModuleLoader__.load({
                     ? '输入手机上的 6 位数字。'
                     : authPrompt.mode === 'passphrase'
                       ? '输入密钥的密码。'
-                      : '可能重装过。如果是你重装的，可以继续；不确定就先别连。',
+                      : authPrompt.mode === 'password'
+                        ? '只保存在内存，DSH 重启后要再输一次。'
+                        : '可能重装过。如果是你重装的，可以继续；不确定就先别连。',
                 ),
                 authPrompt.mode === 'trust'
                   ? null
                   : h('input', {
                       className: 'dshr-input',
+                      type: authPrompt.mode === 'code' ? 'text' : 'password',
+                      inputMode: authPrompt.mode === 'code' ? 'numeric' : undefined,
                       autoFocus: true,
                       value: authPrompt.value,
                       onChange: (event) => setAuthPrompt({ ...authPrompt, value: event.target.value }),
