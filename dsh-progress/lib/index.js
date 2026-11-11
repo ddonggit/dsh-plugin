@@ -381,7 +381,7 @@ export function apply(ctx, input) {
         anchor,
         reason: '报了完成，但上次写文件后没有成功验证',
         observed: `最近 ${state.toolCalls} 次调用里没有看到成功的测试/构建`,
-        next: '先跑一个最小验证；确实不能跑，就 report_progress 写明“手动验证/需要你看”。',
+        next: '先跑一个最小验证；已经用自定义脚本核对过就忽略这条；确实不能跑，就 report_progress 写明“手动验证/需要你看”。',
       })
     }
     if (reason === 'goal-active') {

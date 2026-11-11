@@ -310,10 +310,13 @@ test('报了完成但没验证：先给工具提示，收工时再拉回', async
   const done = await report(env, { phase: 'done', summary: '修好了' })
   assert.equal(done.additionalContexts.length, 1)
   assert.equal(done.additionalContexts[0].source.kind, '工具提示')
+  const tip = done.additionalContexts[0].content[0].text
+  assert.ok(tip.includes('自定义脚本') && tip.includes('忽略'), '提示要给出“已用自定义脚本核对可忽略”的逃生口')
 
   await env.stopping()
   assert.equal(agent.steered.length, 1)
   assert.equal(agent.steered[0].source.kind, '方向纠偏')
+  assert.ok(agent.steered[0].content[0].text.includes('自定义脚本'), '收工拉回文案同样给出逃生口')
 })
 
 test('汇报工具自身失败时，不重复使用上一次汇报', async () => {
