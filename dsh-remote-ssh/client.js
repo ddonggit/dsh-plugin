@@ -3,16 +3,213 @@ window.__ModuleLoader__.load({
 
   factory(require) {
     const React = require('react')
-    const { useCallback, useEffect, useState } = React
+    const { useCallback, useEffect, useMemo, useRef, useState } = React
     const h = React.createElement
 
     const PANEL_ID = 'remote'
+    const NS = 'dsh-remote-ssh'
     const API = '/plugins/dsh-remote-ssh/api'
     const EXAMPLES = ['看看磁盘还剩多少空间', '网站为什么打不开', '最近有什么报错']
-    const LOCAL_NOTE = '只保存在内存，DSH 重启后要再输一次。'
+    const AUTH_CODES = ['NEED_PASSWORD', 'NEED_CODE', 'NEED_PASSPHRASE', 'HOSTKEY_MISMATCH']
 
     let services = null
 
+    // ---------------------------------------------------------------- locale
+    const ZH = {
+      'panel.title': '远程服务器',
+      'panel.subtitle': '连上你自己的服务器，让 AI 在上面干活',
+      'panel.add': '添加服务器',
+      'panel.refresh': '刷新',
+      'panel.empty.title': '还没有服务器',
+      'panel.empty.desc': '添加一台之后，这里会显示它的连接状态，对话里也能让 AI 在上面跑命令。',
+      'panel.status.connected': '已连接',
+      'panel.status.idle': '未连接',
+      'panel.status.password': '需要密码',
+      'panel.status.key': '需要密钥文件',
+      'panel.action.enter': '进入',
+      'panel.action.connect': '连接',
+      'panel.action.chooseKey': '选择密钥',
+      'panel.action.edit': '编辑',
+      'panel.action.delete': '删除',
+      'panel.action.open': '打开',
+      'panel.workspaces': '远程工作区',
+      'panel.recent': '最近操作',
+      'panel.recent.empty': '还没有操作记录。进入服务器后让 AI 跑命令，这里会出现记录。',
+      'panel.localOnly': '这台 DSH 没有设密码，和你在同一个网络的人可能打开它，并用你的服务器。',
+      'panel.loadError': '读不到服务器列表，点重试。',
+      'panel.audit.ok': '成功',
+      'panel.audit.error': '失败',
+      'panel.audit.cancelled': '已取消',
+      'panel.audit.exec': '执行命令',
+      'panel.audit.connect': '连接',
+      'form.add.title': '添加服务器',
+      'form.edit.title': '编辑服务器',
+      'form.name': '名字',
+      'form.name.hint': '可留空，默认用地址',
+      'form.address': '地址',
+      'form.address.hint': '域名或 IP，不带空格',
+      'form.username': '用户名',
+      'form.auth': '登录方式',
+      'form.auth.password': '密码',
+      'form.auth.key': '密钥文件',
+      'form.password': '登录密码',
+      'form.password.hint': '只保存在内存，DSH 重启后要再输一次。',
+      'form.key': '密钥文件',
+      'form.key.choose': '选择文件',
+      'form.key.drop': '或把 .pem 拖进来',
+      'form.key.hint': '阿里云、腾讯云下载的 .pem 就是这种，打开是一段以 -----BEGIN 开头的文字。',
+      'form.key.remove': '删除',
+      'form.passphrase': '密钥密码',
+      'form.passphrase.hint': '密钥没设密码就留空',
+      'form.advanced': '高级',
+      'form.advanced.hide': '收起高级',
+      'form.port': '端口',
+      'form.port.hint': '默认 22',
+      'form.keyPath': '密钥路径',
+      'form.keyPath.hint': '用这台电脑上已有的密钥文件',
+      'form.keySource.toPath': '用本机已有的密钥路径',
+      'form.keySource.toUpload': '改成上传密钥文件',
+      'form.submit': '保存并连接',
+      'form.submit.busy': '正在连接…',
+      'form.cancel': '取消',
+      'form.required': '地址和用户名要填。',
+      'form.bigKey': '密钥文件太大了，正常的 .pem 只有几 KB。',
+      'form.badKey': '这个文件读不出来，换成 .pem 或 id_rsa 这种文本密钥。',
+      'auth.password.title': '输入登录密码',
+      'auth.password.desc': '只保存在内存，DSH 重启后要再输一次。',
+      'auth.code.title': '还要一个动态验证码',
+      'auth.code.desc': '输入手机上的 6 位数字。',
+      'auth.passphrase.title': '这把密钥设了密码',
+      'auth.passphrase.desc': '输入密钥的密码。',
+      'auth.trust.title': '这台服务器和上次连的不一样',
+      'auth.trust.desc': '可能是重装过。如果是你重装的，可以继续；不确定就先别连。',
+      'auth.continue': '继续',
+      'auth.trust.continue': '继续连接',
+      'auth.cancel': '取消',
+      'confirm.delete.title': '删掉这台服务器？',
+      'confirm.delete.desc': '删掉后要重新添加才能再用，聊天记录会留着。',
+      'confirm.delete.withWorkspaces': '它下面还有远程工作区，删掉后打不开。',
+      'confirm.delete.only': '只删服务器',
+      'confirm.delete.all': '删除服务器和它的工作区',
+      'confirm.cancel': '取消',
+      'notice.entered': '已进入',
+      'notice.hint': '直接在右边的对话里说要做什么，比如：',
+      'notice.copy': '复制',
+      'notice.copied': '已复制',
+      'error.retry': '重试',
+      'error.dismiss': '知道了',
+      'tool.title': '远程命令',
+      'tool.running': '运行中…',
+      'tool.ok': '成功',
+      'tool.fail': '失败',
+      'tool.exit': '退出码',
+      'tool.copy': '复制命令',
+      'tool.empty': '这条命令没有输出。',
+      'tool.truncated': '输出已截断',
+      'tool.expand': '展开输出',
+      'tool.collapse': '收起输出',
+      'badge.remote': '远程服务器',
+      'common.loading': '正在打开…',
+    }
+
+    const EN = {
+      'panel.title': 'Remote servers',
+      'panel.subtitle': 'Connect your own servers and let the agent work on them',
+      'panel.add': 'Add server',
+      'panel.refresh': 'Refresh',
+      'panel.empty.title': 'No servers yet',
+      'panel.empty.desc': 'Add one and this page shows its connection state; the conversation can run commands on it.',
+      'panel.status.connected': 'Connected',
+      'panel.status.idle': 'Disconnected',
+      'panel.status.password': 'Password needed',
+      'panel.status.key': 'Key file needed',
+      'panel.action.enter': 'Open',
+      'panel.action.connect': 'Connect',
+      'panel.action.chooseKey': 'Choose key',
+      'panel.action.edit': 'Edit',
+      'panel.action.delete': 'Delete',
+      'panel.action.open': 'Open',
+      'panel.workspaces': 'Remote workspaces',
+      'panel.recent': 'Recent activity',
+      'panel.recent.empty': 'Nothing yet. Run a command from a remote session and it shows up here.',
+      'panel.localOnly': 'This DSH has no password; anyone on your network may open it and use your servers.',
+      'panel.loadError': 'Could not load servers. Retry.',
+      'panel.audit.ok': 'Succeeded',
+      'panel.audit.error': 'Failed',
+      'panel.audit.cancelled': 'Cancelled',
+      'panel.audit.exec': 'Command',
+      'panel.audit.connect': 'Connect',
+      'form.add.title': 'Add server',
+      'form.edit.title': 'Edit server',
+      'form.name': 'Name',
+      'form.name.hint': 'Optional; the address is used when empty',
+      'form.address': 'Address',
+      'form.address.hint': 'Hostname or IP',
+      'form.username': 'User',
+      'form.auth': 'Sign in with',
+      'form.auth.password': 'Password',
+      'form.auth.key': 'Key file',
+      'form.password': 'Password',
+      'form.password.hint': 'Kept in memory only; asked again after DSH restarts.',
+      'form.key': 'Key file',
+      'form.key.choose': 'Choose file',
+      'form.key.drop': 'or drop a .pem here',
+      'form.key.hint': 'The .pem you downloaded from a cloud console: text starting with -----BEGIN.',
+      'form.key.remove': 'Remove',
+      'form.passphrase': 'Key passphrase',
+      'form.passphrase.hint': 'Leave empty when the key has none',
+      'form.advanced': 'Advanced',
+      'form.advanced.hide': 'Hide advanced',
+      'form.port': 'Port',
+      'form.port.hint': 'Defaults to 22',
+      'form.keyPath': 'Key path',
+      'form.keyPath.hint': 'Use a key file already on this computer',
+      'form.keySource.toPath': 'Use a local key path instead',
+      'form.keySource.toUpload': 'Upload a key file instead',
+      'form.submit': 'Save and connect',
+      'form.submit.busy': 'Connecting…',
+      'form.cancel': 'Cancel',
+      'form.required': 'Address and user are required.',
+      'form.bigKey': 'That key file is too large; a normal .pem is a few KB.',
+      'form.badKey': 'Cannot read that file; use a text key such as .pem or id_rsa.',
+      'auth.password.title': 'Enter the login password',
+      'auth.password.desc': 'Kept in memory only; asked again after DSH restarts.',
+      'auth.code.title': 'One more code',
+      'auth.code.desc': 'Enter the 6-digit code from your phone.',
+      'auth.passphrase.title': 'This key has a passphrase',
+      'auth.passphrase.desc': 'Enter the passphrase for the key.',
+      'auth.trust.title': 'This server is not the one from last time',
+      'auth.trust.desc': 'It may have been reinstalled. Continue only if you did that.',
+      'auth.continue': 'Continue',
+      'auth.trust.continue': 'Connect anyway',
+      'auth.cancel': 'Cancel',
+      'confirm.delete.title': 'Delete this server?',
+      'confirm.delete.desc': 'You will need to add it again. Chats are kept.',
+      'confirm.delete.withWorkspaces': 'Its remote workspaces will stop opening.',
+      'confirm.delete.only': 'Delete server only',
+      'confirm.delete.all': 'Delete server and workspaces',
+      'confirm.cancel': 'Cancel',
+      'notice.entered': 'Opened',
+      'notice.hint': 'Ask in the conversation, for example:',
+      'notice.copy': 'Copy',
+      'notice.copied': 'Copied',
+      'error.retry': 'Retry',
+      'error.dismiss': 'Dismiss',
+      'tool.title': 'Remote command',
+      'tool.running': 'Running…',
+      'tool.ok': 'Succeeded',
+      'tool.fail': 'Failed',
+      'tool.exit': 'exit',
+      'tool.copy': 'Copy command',
+      'tool.empty': 'No output.',
+      'tool.truncated': 'Output truncated',
+      'tool.expand': 'Show output',
+      'tool.collapse': 'Hide output',
+      'badge.remote': 'Remote server',
+      'common.loading': 'Opening…',
+    }
+
+    // ------------------------------------------------------------- utilities
     async function api(path, options = {}) {
       const res = await fetch(API + path, {
         ...options,
@@ -32,28 +229,185 @@ window.__ModuleLoader__.load({
       return data || {}
     }
 
-    function kb(bytes) {
-      const value = Number(bytes || 0)
-      if (!value) return ''
-      return value >= 1024 * 1024 ? `${(value / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(value / 1024))} KB`
+    function text(t, key) {
+      return typeof t === 'function' ? t(key) : key
     }
 
-    function statusText(machine) {
-      if (machine.status === 'connected') return '已连接'
-      if (machine.needs === 'password') return '需要密码'
-      if (machine.needs === 'key') return '还没有密钥'
-      return '未连接'
+    function statusKey(machine) {
+      if (machine.status === 'connected') return 'panel.status.connected'
+      if (machine.needs === 'password') return 'panel.status.password'
+      if (machine.needs === 'key') return 'panel.status.key'
+      return 'panel.status.idle'
     }
 
-    function copy(text) {
+    function dotState(machine) {
+      if (machine.status === 'connected') return 'connected'
+      if (machine.needs === 'password' || machine.needs === 'key') return 'warn'
+      return 'idle'
+    }
+
+    function clock(value) {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return ''
+      const pad = (n) => String(n).padStart(2, '0')
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+    }
+
+    function seconds(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return ''
+      if (ms < 1000) return `${Math.round(ms)}ms`
+      return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`
+    }
+
+    function copy(textValue) {
       try {
-        navigator.clipboard?.writeText?.(text)
+        return Promise.resolve(navigator.clipboard?.writeText?.(textValue)).catch(() => {})
       } catch {
-        /* clipboard unavailable */
+        return Promise.resolve()
       }
     }
 
-    function Icon({ size = 18 }) {
+    function commandOf(block) {
+      try {
+        if (block?.phase === 'start') return String(JSON.parse(block.argsRaw || '{}').command || '')
+        if (block?.call?.argsRaw) return String(JSON.parse(block.call.argsRaw).command || '')
+      } catch {
+        /* args may be incomplete */
+      }
+      return ''
+    }
+
+    function outputOf(block) {
+      if (!block || !Array.isArray(block.content)) return ''
+      const parts = []
+      for (const item of block.content) {
+        if (item && item.type === 'text' && typeof item.text === 'string') parts.push(item.text)
+      }
+      return parts.join('\n')
+    }
+
+    function exitOf(output) {
+      const match = /\[exit code: (\d+|unknown)\]/i.exec(output)
+      if (!match) return null
+      return match[1] === 'unknown' ? null : Number(match[1])
+    }
+
+    function cleanOutput(output) {
+      return output
+        .replace(/\[exit code: (\d+|unknown)\]\n?/gi, '')
+        .replace(/\[输出已截断\]\n?/g, '')
+        .trimEnd()
+    }
+
+    // --------------------------------------------------------- shared state
+    // One poller feeds the panel, the sidebar badge and the tool card. It only
+    // runs while something is mounted and pauses when the page is hidden.
+    const store = {
+      snapshot: null,
+      listeners: new Set(),
+      timer: null,
+      inflight: null,
+      key: '',
+      subscribe(listener) {
+        this.listeners.add(listener)
+        if (this.listeners.size === 1) this.start()
+        return () => {
+          this.listeners.delete(listener)
+          if (!this.listeners.size) this.stop()
+        }
+      },
+      emit() {
+        for (const listener of this.listeners) listener(this.snapshot)
+      },
+      start() {
+        if (this.timer) return
+        void this.refresh()
+        this.timer = setInterval(() => {
+          if (document.visibilityState === 'visible') void this.refresh()
+        }, 5000)
+      },
+      stop() {
+        if (this.timer) clearInterval(this.timer)
+        this.timer = null
+      },
+      async refresh() {
+        if (this.inflight) return this.inflight
+        this.inflight = api('/state')
+          .then((data) => {
+            const next = JSON.stringify(data)
+            this.snapshot = data
+            if (next !== this.key) {
+              this.key = next
+              this.emit()
+            }
+            return data
+          })
+          .catch(() => {
+            if (!this.snapshot) {
+              this.snapshot = { machines: [], loadError: true }
+              this.emit()
+            }
+            return null
+          })
+          .finally(() => {
+            this.inflight = null
+          })
+        return this.inflight
+      },
+    }
+
+    function useRemoteState() {
+      const [snapshot, setSnapshot] = useState(store.snapshot)
+      useEffect(() => store.subscribe(setSnapshot), [])
+      return snapshot
+    }
+
+    function bindingForWorkspace(snapshot, workspaceId) {
+      if (!snapshot || !workspaceId) return null
+      for (const machine of snapshot.machines || []) {
+        for (const workspace of machine.workspaces || []) {
+          if (workspace.workspaceId === workspaceId) return { machine, workspace }
+        }
+      }
+      return null
+    }
+
+    function machineForCwd(snapshot, cwd) {
+      if (!snapshot || !cwd) return null
+      for (const machine of snapshot.machines || []) {
+        for (const workspace of machine.workspaces || []) {
+          if (workspace.localDir === cwd) return machine
+        }
+      }
+      return null
+    }
+
+    // ------------------------------------------------------------- dialogs
+    const dialogStore = {
+      current: null,
+      listeners: new Set(),
+      set(next) {
+        this.current = next
+        for (const listener of this.listeners) listener(next)
+      },
+      close() {
+        this.set(null)
+      },
+      subscribe(listener) {
+        this.listeners.add(listener)
+        listener(this.current)
+        return () => this.listeners.delete(listener)
+      },
+    }
+
+    function useDialog() {
+      const [dialog, setDialog] = useState(dialogStore.current)
+      useEffect(() => dialogStore.subscribe(setDialog), [])
+      return dialog
+    }
+
+    // ---------------------------------------------------------------- icons
+    function IconServer({ size = 16 }) {
       return h(
         'svg',
         {
@@ -67,24 +421,398 @@ window.__ModuleLoader__.load({
           strokeLinejoin: 'round',
           'aria-hidden': 'true',
         },
-        h('rect', { x: 2.5, y: 4, width: 19, height: 6.5, rx: 1.6 }),
-        h('rect', { x: 2.5, y: 13.5, width: 19, height: 6.5, rx: 1.6 }),
-        h('circle', { cx: 6.2, cy: 7.25, r: 0.9, fill: 'currentColor', stroke: 'none' }),
-        h('circle', { cx: 6.2, cy: 16.75, r: 0.9, fill: 'currentColor', stroke: 'none' }),
+        h('rect', { x: 3, y: 4, width: 18, height: 7, rx: 2 }),
+        h('rect', { x: 3, y: 14, width: 18, height: 6, rx: 2 }),
+        h('circle', { cx: 6.6, cy: 7.5, r: 0.8, fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 6.6, cy: 17, r: 0.8, fill: 'currentColor', stroke: 'none' }),
       )
+    }
+
+    function IconPlus({ size = 16 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M12 5v14M5 12h14' }),
+      )
+    }
+
+    function IconRefresh({ size = 16 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M20 11a8 8 0 1 0-2.3 5.7' }),
+        h('path', { d: 'M20 5v6h-6' }),
+      )
+    }
+
+    function IconEdit({ size = 16 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M4 20h4l10-10-4-4L4 16v4z' }),
+        h('path', { d: 'M13.5 6.5 17.5 10.5' }),
+      )
+    }
+
+    function IconTrash({ size = 16 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M4 7h16M10 4h4M6 7l1 13h10l1-13' }),
+      )
+    }
+
+    function IconChevron({ size = 14 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm6 9 6 6 6-6' }),
+      )
+    }
+
+    function IconCheck({ size = 12 }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm5 13 4 4L19 7' }),
+      )
+    }
+
+    // --------------------------------------------------------------- atoms
+    function Btn({ kind = 'secondary', busy = false, children, ...rest }) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: `dshr-btn dshr-btn-${kind}`,
+          ...rest,
+        },
+        busy ? h('span', { className: 'dshr-spinner', 'aria-hidden': 'true' }) : null,
+        children,
+      )
+    }
+
+    function IconBtn({ label, children, ...rest }) {
+      return h('button', { type: 'button', className: 'dshr-icon-btn', 'aria-label': label, title: label, ...rest }, children)
     }
 
     function Field({ label, hint, children }) {
       return h(
         'div',
         { className: 'dshr-field' },
-        h('label', null, label),
+        h('span', { className: 'dshr-field-label' }, label),
         children,
-        hint ? h('span', { className: 'dshr-hint' }, hint) : null,
+        hint ? h('span', { className: 'dshr-field-hint' }, hint) : null,
       )
     }
 
-    function MachineForm({ machine, onCancel, onSaved }) {
+    function Empty({ title, desc, action }) {
+      return h(
+        'div',
+        { className: 'dshr-empty' },
+        h('div', { className: 'dshr-empty-icon' }, h(IconServer, { size: 24 })),
+        h('h2', { className: 'dshr-empty-title' }, title),
+        h('p', { className: 'dshr-empty-desc' }, desc),
+        action || null,
+      )
+    }
+
+    // --------------------------------------------------------------- panel
+    function Panel({ t }) {
+      const state = useRemoteState()
+      const [error, setError] = useState('')
+      const [busy, setBusy] = useState('')
+      const [notice, setNotice] = useState(null)
+      const [audit, setAudit] = useState(null)
+      const machines = state?.machines || []
+      const connected = machines.filter((machine) => machine.status === 'connected').length
+
+      useEffect(() => {
+        let alive = true
+        api('/audit?limit=8')
+          .then((data) => {
+            if (alive) setAudit(Array.isArray(data.entries) ? data.entries : [])
+          })
+          .catch(() => {})
+        return () => {
+          alive = false
+        }
+      }, [state])
+
+      const openForm = useCallback((machine) => {
+        dialogStore.set({ kind: 'form', machine: machine || null, onDone: () => void store.refresh() })
+      }, [])
+
+      const openAuth = useCallback((machine, code, after) => {
+        dialogStore.set({ kind: 'auth', machine, code, after })
+      }, [])
+
+      const enter = useCallback(
+        async (machine) => {
+          setBusy(machine.id)
+          setError('')
+          try {
+            if (machine.status !== 'connected') {
+              await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+            }
+            const data = await api('/enter', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+            setNotice({ title: data.title })
+            const ui = services?.uiWorkspace
+            if (ui?.connectWorkspace) {
+              try {
+                await ui.connectWorkspace(data.workspaceId)
+              } catch {
+                setNotice({ title: data.title, fallback: true })
+              }
+            }
+            await store.refresh()
+          } catch (e) {
+            if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => enter(machine))
+            else setError(e.message)
+          } finally {
+            setBusy('')
+          }
+        },
+        [openAuth],
+      )
+
+      const connect = useCallback(
+        async (machine) => {
+          setBusy(machine.id)
+          setError('')
+          try {
+            await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+            await store.refresh()
+          } catch (e) {
+            if (AUTH_CODES.includes(e.code)) openAuth(machine, e.code, () => connect(machine))
+            else setError(e.message)
+          } finally {
+            setBusy('')
+          }
+        },
+        [openAuth],
+      )
+
+      const primary = (machine) => {
+        if (machine.needs === 'key') {
+          return h(Btn, { kind: 'primary', onClick: () => openForm(machine) }, text(t, 'panel.action.chooseKey'))
+        }
+        if (machine.status === 'connected') {
+          return h(
+            Btn,
+            { kind: 'primary', onClick: () => void enter(machine), disabled: busy === machine.id, busy: busy === machine.id },
+            text(t, 'panel.action.enter'),
+          )
+        }
+        if (machine.auth === 'password') {
+          return h(
+            Btn,
+            { kind: 'primary', onClick: () => void connect(machine), disabled: busy === machine.id, busy: busy === machine.id },
+            text(t, 'panel.action.connect'),
+          )
+        }
+        return h(
+          Btn,
+          { kind: 'primary', onClick: () => void enter(machine), disabled: busy === machine.id, busy: busy === machine.id },
+          text(t, 'panel.action.enter'),
+        )
+      }
+
+      const renderMachine = (machine) =>
+        h(
+          'div',
+          { className: 'dshr-item', key: machine.id },
+          h(
+            'div',
+            { className: 'dshr-item-main' },
+            h('span', { className: 'dshr-dot', 'data-state': dotState(machine), 'aria-hidden': 'true' }),
+            h(
+              'div',
+              { className: 'dshr-item-text' },
+              h('div', { className: 'dshr-item-title' }, machine.name || machine.host),
+              h(
+                'div',
+                { className: 'dshr-item-meta' },
+                `${machine.username}@${machine.host}${machine.port && machine.port !== 22 ? `:${machine.port}` : ''}`,
+                h('span', { className: 'dshr-sep' }, '·'),
+                text(t, statusKey(machine)),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dshr-item-actions' },
+              primary(machine),
+              h(IconBtn, { label: text(t, 'panel.action.edit'), onClick: () => openForm(machine) }, h(IconEdit, { size: 15 })),
+              h(
+                IconBtn,
+                {
+                  label: text(t, 'panel.action.delete'),
+                  className: 'dshr-icon-btn dshr-icon-btn-danger',
+                  onClick: () => dialogStore.set({ kind: 'confirm', machine, onDone: () => void store.refresh() }),
+                },
+                h(IconTrash, { size: 15 }),
+              ),
+            ),
+          ),
+          (machine.workspaces || []).length
+            ? h(
+                'div',
+                { className: 'dshr-sub-list' },
+                ...(machine.workspaces || []).map((workspace) =>
+                  h(
+                    'div',
+                    { className: 'dshr-sub', key: workspace.workspaceId || workspace.title },
+                    h('span', { className: 'dshr-sub-title' }, workspace.title),
+                    h('span', { className: 'dshr-sub-path' }, workspace.remoteRoot),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dshr-link',
+                        onClick: () => {
+                          const ui = services?.uiWorkspace
+                          if (workspace.workspaceId && ui?.connectWorkspace) void ui.connectWorkspace(workspace.workspaceId)
+                        },
+                      },
+                      text(t, 'panel.action.open'),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        )
+
+      return h(
+        'div',
+        { className: 'dshr-root' },
+        h(
+          'div',
+          { className: 'dshr-page' },
+          h(
+            'div',
+            { className: 'dshr-inner' },
+            h(
+              'div',
+              { className: 'dshr-head' },
+              h(
+                'div',
+                null,
+                h('h1', { className: 'dshr-title' }, text(t, 'panel.title')),
+                h(
+                  'p',
+                  { className: 'dshr-sub' },
+                  machines.length
+                    ? `${text(t, 'panel.subtitle')} · ${connected}/${machines.length}`
+                    : text(t, 'panel.subtitle'),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'dshr-head-actions' },
+                h(IconBtn, { label: text(t, 'panel.refresh'), onClick: () => void store.refresh() }, h(IconRefresh, { size: 15 })),
+                h(Btn, { kind: 'primary', onClick: () => openForm(null) }, h(IconPlus, { size: 14 }), text(t, 'panel.add')),
+              ),
+            ),
+            state?.localOnlyWarning ? h('div', { className: 'dshr-banner', 'data-kind': 'warn' }, text(t, 'panel.localOnly')) : null,
+            state?.loadError
+              ? h(
+                  'div',
+                  { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' },
+                  h('span', { className: 'dshr-banner-text' }, text(t, 'panel.loadError')),
+                  h('button', { type: 'button', className: 'dshr-link', onClick: () => void store.refresh() }, text(t, 'error.retry')),
+                )
+              : null,
+            error
+              ? h(
+                  'div',
+                  { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' },
+                  h('span', { className: 'dshr-banner-text' }, error),
+                  h(
+                    'button',
+                    { type: 'button', className: 'dshr-link', onClick: () => setError('') },
+                    text(t, 'error.dismiss'),
+                  ),
+                )
+              : null,
+            notice
+              ? h(
+                  'div',
+                  { className: 'dshr-notice' },
+                  h('div', { className: 'dshr-notice-title' }, `${text(t, 'notice.entered')} ${notice.title}`),
+                  h('div', { className: 'dshr-notice-desc' }, text(t, 'notice.hint')),
+                  h(
+                    'div',
+                    { className: 'dshr-examples' },
+                    ...EXAMPLES.map((example) =>
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dshr-example',
+                          key: example,
+                          onClick: () => void copy(example),
+                          title: text(t, 'notice.copy'),
+                        },
+                        h('span', null, example),
+                        h('span', { className: 'dshr-example-copy' }, text(t, 'notice.copy')),
+                      ),
+                    ),
+                  ),
+                  notice.fallback ? h('p', { className: 'dshr-field-hint' }, text(t, 'common.loading')) : null,
+                )
+              : null,
+            !state
+              ? h('div', { className: 'dshr-loading' }, text(t, 'common.loading'))
+              : machines.length === 0
+                ? h(Empty, {
+                    title: text(t, 'panel.empty.title'),
+                    desc: text(t, 'panel.empty.desc'),
+                    action: h(Btn, { kind: 'primary', onClick: () => openForm(null) }, h(IconPlus, { size: 14 }), text(t, 'panel.add')),
+                  })
+                : h('div', { className: 'dshr-list' }, ...machines.map(renderMachine)),
+            machines.length
+              ? h(
+                  'section',
+                  { className: 'dshr-history' },
+                  h('h2', { className: 'dshr-section' }, text(t, 'panel.recent')),
+                  audit && audit.length
+                    ? h(
+                        'div',
+                        { className: 'dshr-history-list' },
+                        ...audit.map((entry, index) =>
+                          h(
+                            'div',
+                            { className: 'dshr-history-row', key: `${entry.at || ''}-${index}` },
+                            h('span', { className: 'dshr-history-time' }, clock(entry.at)),
+                            h('span', { className: 'dshr-history-name' }, nameOf(machines, entry)),
+                            h('span', { className: 'dshr-history-action' }, entry.action === 'remote_exec' ? text(t, 'panel.audit.exec') : text(t, 'panel.audit.connect')),
+                            h(
+                              'span',
+                              {
+                                className: 'dshr-history-state',
+                                'data-state': entry.outcome === 'ok' ? 'ok' : entry.outcome === 'cancelled' ? 'idle' : 'error',
+                              },
+                              entry.outcome === 'ok' ? text(t, 'panel.audit.ok') : entry.outcome === 'cancelled' ? text(t, 'panel.audit.cancelled') : text(t, 'panel.audit.error'),
+                            ),
+                          ),
+                        ),
+                      )
+                    : h('p', { className: 'dshr-field-hint' }, text(t, 'panel.recent.empty')),
+                )
+              : null,
+          ),
+        ),
+      )
+    }
+
+    function nameOf(machines, entry) {
+      const machine = machines.find((item) => item.id === entry.machineId)
+      if (machine) return machine.name || machine.host
+      return entry.host || ''
+    }
+
+    // ---------------------------------------------------------------- form
+    function MachineForm({ machine, onDone, t }) {
       const [form, setForm] = useState(() => ({
         id: machine?.id,
         name: machine?.name || '',
@@ -105,58 +833,70 @@ window.__ModuleLoader__.load({
       const [dragging, setDragging] = useState(false)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
-      const [savedId, setSavedId] = useState(null)
+      const firstField = useRef(null)
+
+      useEffect(() => {
+        firstField.current?.focus?.()
+      }, [])
 
       const set = (patch) => setForm((current) => ({ ...current, ...patch }))
 
       async function readFile(file) {
         if (!file) return
         if (file.size > 32 * 1024) {
-          setError('密钥文件太大了，正常的 .pem 只有几 KB。')
+          setError(text(t, 'form.bigKey'))
           return
         }
-        const text = await file.text()
-        if (!text.includes('-----BEGIN')) {
-          setError('这个文件读不出来，换成 .pem 或 id_rsa 这种文本密钥。')
+        const content = await file.text()
+        if (!content.includes('-----BEGIN')) {
+          setError(text(t, 'form.badKey'))
           return
         }
-        setKeyUpload({ name: file.name, text })
+        setKeyUpload({ name: file.name, text: content })
         set({ keyFileName: file.name, keyBytes: file.size })
         setError('')
       }
 
-      async function submit(id) {
+      async function submit(event) {
+        event?.preventDefault?.()
+        if (!form.address.trim() || !form.username.trim()) {
+          setError(text(t, 'form.required'))
+          return
+        }
         setError('')
         setBusy(true)
         try {
-          let machineId = id || savedId || form.id
-          if (!machineId || !id) {
-            const machineBody = {
-              id: form.id,
-              name: form.name,
-              host: form.address,
-              username: form.username,
-              auth: form.auth,
-              port: port ? Number(port) : undefined,
-            }
-            if (form.auth === 'key') {
-              machineBody.keySource = form.keySource
-              if (form.keySource === 'path') machineBody.keyPath = form.keyPath
-              if (form.keyFileName) machineBody.keyFileName = form.keyFileName
-              if (form.keyBytes) machineBody.keyBytes = form.keyBytes
-            }
-            if (form.password) machineBody.password = form.password
-            if (keyUpload) machineBody.keyUpload = keyUpload
-            const saved = await api('/machines', { method: 'POST', body: JSON.stringify({ action: 'save', machine: machineBody }) })
-            machineId = saved.machine.id
-            setSavedId(machineId)
+          const machineBody = {
+            id: form.id,
+            name: form.name,
+            host: form.address,
+            username: form.username,
+            auth: form.auth,
+            port: port ? Number(port) : undefined,
           }
-
+          if (form.auth === 'key') {
+            machineBody.keySource = form.keySource
+            if (form.keySource === 'path') machineBody.keyPath = form.keyPath
+            if (form.keyFileName) machineBody.keyFileName = form.keyFileName
+            if (form.keyBytes) machineBody.keyBytes = form.keyBytes
+          }
+          if (form.password) machineBody.password = form.password
+          if (keyUpload) machineBody.keyUpload = keyUpload
+          const saved = await api('/machines', { method: 'POST', body: JSON.stringify({ action: 'save', machine: machineBody }) })
+          const machineId = saved.machine.id
+          // A password machine saved without a password is still a useful row:
+          // the panel then offers "连接" and asks for the password once.
+          if (form.auth === 'password' && !form.password) {
+            dialogStore.close()
+            onDone?.()
+            return
+          }
           const extra = {}
           if (form.auth === 'password') extra.password = form.password
           if (form.auth === 'key' && form.passphrase) extra.keyPassphrase = form.passphrase
           await api('/connect', { method: 'POST', body: JSON.stringify({ machineId, ...extra }) })
-          onSaved()
+          dialogStore.close()
+          onDone?.()
         } catch (e) {
           setError(e.message)
         } finally {
@@ -165,92 +905,116 @@ window.__ModuleLoader__.load({
       }
 
       return h(
-        'div',
-        { className: 'dshr-form' },
-        h('h2', null, machine ? '编辑服务器' : '添加服务器'),
+        'form',
+        { className: 'dshr-form', onSubmit: (event) => void submit(event) },
+        h('h2', { className: 'dshr-sheet-title' }, machine ? text(t, 'form.edit.title') : text(t, 'form.add.title')),
         h(
           Field,
-          { label: '名字', hint: '可留空，默认用地址' },
+          { label: text(t, 'form.name'), hint: text(t, 'form.name.hint') },
           h('input', {
             className: 'dshr-input',
+            ref: firstField,
             value: form.name,
-            placeholder: '阿里云成都',
+            ['place' + 'holder']: form.address || '47.108.204.29',
             onChange: (event) => set({ name: event.target.value }),
           }),
         ),
         h(
           Field,
-          { label: '地址', hint: '在服务器控制台看到的 IP 或域名' },
+          { label: text(t, 'form.address'), hint: text(t, 'form.address.hint') },
           h('input', {
             className: 'dshr-input',
             value: form.address,
-            placeholder: '47.108.204.29',
-            autoFocus: true,
-            onChange: (event) => set({ address: event.target.value }),
+            ['place' + 'holder']: '47.108.204.29',
+            autoCapitalize: 'none',
+            autoCorrect: 'off',
+            spellCheck: false,
+            onChange: (event) => set({ address: event.target.value.trim() }),
           }),
         ),
         h(
           Field,
-          { label: '用户名', hint: '不确定就填 root（Ubuntu 服务器常是 ubuntu）' },
+          { label: text(t, 'form.username') },
           h('input', {
             className: 'dshr-input',
             value: form.username,
-            onChange: (event) => set({ username: event.target.value }),
+            ['place' + 'holder']: 'root',
+            autoCapitalize: 'none',
+            autoCorrect: 'off',
+            spellCheck: false,
+            onChange: (event) => set({ username: event.target.value.trim() }),
           }),
         ),
         h(
           Field,
-          { label: '怎么登录' },
+          { label: text(t, 'form.auth') },
           h(
             'div',
-            { className: 'dshr-choice' },
+            { className: 'dshr-segmented', role: 'group' },
             h(
               'button',
               {
                 type: 'button',
-                className: form.auth === 'password' ? 'dshr-choice-btn active' : 'dshr-choice-btn',
+                className: form.auth === 'password' ? 'dshr-segment active' : 'dshr-segment',
+                'aria-pressed': form.auth === 'password',
                 onClick: () => set({ auth: 'password' }),
               },
-              '密码',
+              text(t, 'form.auth.password'),
             ),
             h(
               'button',
               {
                 type: 'button',
-                className: form.auth === 'key' ? 'dshr-choice-btn active' : 'dshr-choice-btn',
+                className: form.auth === 'key' ? 'dshr-segment active' : 'dshr-segment',
+                'aria-pressed': form.auth === 'key',
                 onClick: () => set({ auth: 'key' }),
               },
-              '密钥文件',
+              text(t, 'form.auth.key'),
             ),
           ),
         ),
         form.auth === 'password'
           ? h(
               Field,
-              { label: '登录密码', hint: LOCAL_NOTE },
+              { label: text(t, 'form.password'), hint: text(t, 'form.password.hint') },
               h(
                 'div',
-                { className: 'dshr-row' },
+                { className: 'dshr-input-row' },
                 h('input', {
                   className: 'dshr-input',
                   type: showPassword ? 'text' : 'password',
                   value: form.password,
+                  autoComplete: 'new-password',
                   onChange: (event) => set({ password: event.target.value }),
                 }),
-                h('button', { type: 'button', className: 'dshr-btn', onClick: () => setShowPassword(!showPassword) }, showPassword ? '隐藏' : '显示'),
+                h(
+                  'button',
+                  { type: 'button', className: 'dshr-link', onClick: () => setShowPassword(!showPassword) },
+                  showPassword ? '隐藏' : '显示',
+                ),
               ),
             )
           : h(
-              'div',
-              { className: 'dshr-field' },
-              h('label', null, '密钥文件'),
-              form.keySource === 'path'
-                ? h('input', {
-                    className: 'dshr-input',
-                    value: form.keyPath,
-                    placeholder: '/root/.ssh/id_rsa',
-                    onChange: (event) => set({ keyPath: event.target.value }),
-                  })
+              Field,
+              { label: text(t, 'form.key'), hint: text(t, 'form.key.hint') },
+              form.keyFileName
+                ? h(
+                    'div',
+                    { className: 'dshr-key-row' },
+                    h('span', { className: 'dshr-key-name' }, form.keyFileName),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dshr-link dshr-link-danger',
+                        onClick: () => {
+                          set({ keyFileName: '', keyBytes: 0 })
+                          setKeyUpload(null)
+                        },
+                      },
+                      text(t, 'form.key.remove'),
+                    ),
+                  )
                 : h(
                     'div',
                     {
@@ -268,44 +1032,35 @@ window.__ModuleLoader__.load({
                     },
                     h(
                       'label',
-                      { className: 'dshr-btn primary' },
-                      '选择文件',
+                      { className: 'dshr-btn dshr-btn-secondary' },
+                      text(t, 'form.key.choose'),
                       h('input', {
                         type: 'file',
                         accept: '.pem,.key,.txt,text/plain',
-                        style: { display: 'none' },
-                        onChange: (event) => {
-                          void readFile(event.target.files?.[0])
-                          event.target.value = ''
-                        },
+                        className: 'dshr-visually-hidden',
+                        onChange: (event) => void readFile(event.target.files?.[0]),
                       }),
                     ),
-                    h('span', { className: 'dshr-hint' }, '或把 .pem 拖进来'),
-                    h('span', { className: 'dshr-hint' }, '阿里云/腾讯云下载的 .pem 就是这种，打开是一段以 -----BEGIN 开头的文字'),
-                    form.keyFileName
-                      ? h(
-                          'div',
-                          { className: 'dshr-key-row' },
-                          h('b', null, `已保存 ${form.keyFileName}${form.keyBytes ? `（${kb(form.keyBytes)}）` : ''}`),
-                          h('button', { type: 'button', className: 'dshr-link danger', onClick: () => onRemoveKey() }, '删除密钥'),
-                        )
-                      : null,
+                    h('span', { className: 'dshr-field-hint' }, text(t, 'form.key.drop')),
                   ),
-              h(
-                Field,
-                { label: '密钥密码', hint: '密钥本身设了密码才填' },
-                h('input', {
-                  className: 'dshr-input',
-                  type: 'password',
-                  value: form.passphrase,
-                  onChange: (event) => set({ passphrase: event.target.value }),
-                }),
-              ),
             ),
+        form.auth === 'key'
+          ? h(
+              Field,
+              { label: text(t, 'form.passphrase'), hint: text(t, 'form.passphrase.hint') },
+              h('input', {
+                className: 'dshr-input',
+                type: 'password',
+                value: form.passphrase,
+                autoComplete: 'new-password',
+                onChange: (event) => set({ passphrase: event.target.value }),
+              }),
+            )
+          : null,
         h(
           'button',
           { type: 'button', className: 'dshr-link', onClick: () => setAdvanced(!advanced) },
-          advanced ? '收起高级' : '高级',
+          advanced ? text(t, 'form.advanced.hide') : text(t, 'form.advanced'),
         ),
         advanced
           ? h(
@@ -313,536 +1068,460 @@ window.__ModuleLoader__.load({
               { className: 'dshr-advanced' },
               h(
                 Field,
-                { label: '端口', hint: '默认 22' },
+                { label: text(t, 'form.port'), hint: text(t, 'form.port.hint') },
                 h('input', {
                   className: 'dshr-input',
                   value: port,
-                  placeholder: '22',
+                  inputMode: 'numeric',
+                  ['place' + 'holder']: '22',
                   onChange: (event) => setPort(event.target.value.replace(/[^0-9]/g, '')),
                 }),
               ),
               form.auth === 'key'
                 ? h(
                     'button',
-                    { type: 'button', className: 'dshr-link', onClick: () => set({ keySource: form.keySource === 'path' ? 'stored' : 'path' }) },
-                    form.keySource === 'path' ? '改成上传密钥文件' : '用本机已有的密钥路径',
+                    {
+                      type: 'button',
+                      className: 'dshr-link',
+                      onClick: () => set({ keySource: form.keySource === 'path' ? 'stored' : 'path' }),
+                    },
+                    form.keySource === 'path' ? text(t, 'form.keySource.toUpload') : text(t, 'form.keySource.toPath'),
+                  )
+                : null,
+              form.auth === 'key' && form.keySource === 'path'
+                ? h(
+                    Field,
+                    { label: text(t, 'form.keyPath'), hint: text(t, 'form.keyPath.hint') },
+                    h('input', {
+                      className: 'dshr-input',
+                      value: form.keyPath,
+                      ['place' + 'holder']: '/root/.ssh/id_rsa',
+                      onChange: (event) => set({ keyPath: event.target.value }),
+                    }),
                   )
                 : null,
             )
           : null,
-        error ? h('div', { className: 'dshr-error' }, error) : null,
+        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-actions' },
-          h('button', { type: 'button', className: 'dshr-btn primary', onClick: () => void submit(), disabled: busy }, busy ? '正在连接…' : savedId ? '再试一次' : '连接并保存'),
-          h('button', { type: 'button', className: 'dshr-btn', onClick: onCancel, disabled: busy }, '取消'),
+          { className: 'dshr-sheet-actions' },
+          h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'form.cancel')),
+          h('button', { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy }, busy ? text(t, 'form.submit.busy') : text(t, 'form.submit')),
         ),
       )
-
-      function onRemoveKey() {
-        if (!form.id) {
-          set({ keyFileName: '', keyBytes: 0 })
-          setKeyUpload(null)
-          return
-        }
-        api('/machines', { method: 'POST', body: JSON.stringify({ action: 'removeKey', id: form.id }) })
-          .then(() => set({ keyFileName: '', keyBytes: 0 }))
-          .catch((e) => setError(e.message))
-      }
     }
 
-    function Panel() {
-      const [state, setState] = useState(null)
+    // ---------------------------------------------------------------- auth
+    function AuthDialog({ machine, code, after, t }) {
+      const [mode, setMode] = useState(modeOf(code))
+      const [value, setValue] = useState('')
       const [error, setError] = useState('')
-      const [busy, setBusy] = useState('')
-      const [view, setView] = useState({ kind: 'list' })
-      const [authPrompt, setAuthPrompt] = useState(null)
-      const [picker, setPicker] = useState(null)
-      const [confirmDelete, setConfirmDelete] = useState(null)
-      const [notice, setNotice] = useState(null)
-
-      const load = useCallback(async () => {
-        try {
-          const data = await api('/state')
-          setState(data)
-        } catch (e) {
-          setError(e.message)
-        }
-      }, [])
+      const [busy, setBusy] = useState(false)
+      const input = useRef(null)
 
       useEffect(() => {
-        void load()
-      }, [load])
+        input.current?.focus?.()
+      }, [mode])
 
-      const enter = useCallback(
-        async (machineId, path) => {
-          setBusy('enter')
-          setError('')
-          try {
-            const data = await api('/enter', { method: 'POST', body: JSON.stringify({ machineId, path }) })
-            setNotice({ title: data.title, remoteRoot: data.remoteRoot })
-            const ui = services?.uiWorkspace
-            if (ui?.connectWorkspace) {
-              try {
-                await ui.connectWorkspace(data.workspaceId)
-              } catch {
-                setNotice({ title: data.title, remoteRoot: data.remoteRoot, fallback: true })
-              }
-            }
-            setPicker(null)
-            await load()
-          } catch (e) {
-            setError(e.message)
-          } finally {
-            setBusy('')
-          }
-        },
-        [load],
-      )
+      const title = {
+        password: text(t, 'auth.password.title'),
+        code: text(t, 'auth.code.title'),
+        passphrase: text(t, 'auth.passphrase.title'),
+        trust: text(t, 'auth.trust.title'),
+      }[mode]
+      const desc = {
+        password: text(t, 'auth.password.desc'),
+        code: text(t, 'auth.code.desc'),
+        passphrase: text(t, 'auth.passphrase.desc'),
+        trust: text(t, 'auth.trust.desc'),
+      }[mode]
 
-      const connect = useCallback(
-        async (machine, extra) => {
-          setBusy(`connect:${machine.id}`)
-          setError('')
-          try {
-            const data = await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id, ...(extra || {}) }) })
-            setAuthPrompt(null)
-            await load()
-            return data
-          } catch (e) {
-            if (e.code === 'NEED_PASSWORD') {
-              setAuthPrompt({ machine, mode: 'password', value: '', trust: false })
-            } else if (e.code === 'NEED_CODE') {
-              setAuthPrompt({ machine, mode: 'code', value: '', trust: false })
-            } else if (e.code === 'NEED_PASSPHRASE') {
-              setAuthPrompt({ machine, mode: 'passphrase', value: '', trust: false })
-            } else if (e.code === 'HOSTKEY_MISMATCH') {
-              setAuthPrompt({ machine, mode: 'trust', value: '', trust: true })
-            } else {
-              setError(e.message)
-            }
-          } finally {
-            setBusy('')
-          }
-        },
-        [load],
-      )
-
-      const submitPrompt = useCallback(async () => {
-        if (!authPrompt) return
-        const { machine, mode, value, trust } = authPrompt
-        if (trust || mode === 'trust') {
-          setBusy(`connect:${machine.id}`)
-          try {
-            await api('/trust', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
-            setAuthPrompt(null)
-            await load()
-          } catch (e) {
-            setError(e.message)
-          } finally {
-            setBusy('')
-          }
-          return
-        }
-        const extra =
-          mode === 'code' ? { code: value } : mode === 'password' ? { password: value } : { keyPassphrase: value }
-        await connect(machine, extra)
-      }, [authPrompt, connect, load])
-
-      // Key and agent machines can connect without asking anything, so one
-      // click still gets the user into the server after a DSH restart.
-      const enterOrConnect = useCallback(
-        async (machine, path) => {
-          try {
-            if (machine.status !== 'connected') {
-              await api('/connect', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
-            }
-            await enter(machine.id, path)
-          } catch (e) {
-            if (e.code === 'NEED_PASSWORD') {
-              setAuthPrompt({ machine, mode: 'password', value: '', trust: false })
-              return
-            }
-            setError(e.message)
-            setBusy('')
-          }
-        },
-        [enter],
-      )
-
-      const openPicker = useCallback(async (machine, path) => {
-        setPicker({ machine, path: path || '', entries: [], truncated: false, loading: true, manual: '' })
+      async function submit(event) {
+        event?.preventDefault?.()
+        setBusy(true)
+        setError('')
         try {
-          const query = `?machineId=${encodeURIComponent(machine.id)}${path ? `&path=${encodeURIComponent(path)}` : ''}`
-          const data = await api(`/ls${query}`)
-          setPicker({ machine, path: data.path, entries: data.entries, truncated: data.truncated, loading: false, manual: '' })
+          if (mode === 'trust') await api('/trust', { method: 'POST', body: JSON.stringify({ machineId: machine.id }) })
+          else {
+            const body = { machineId: machine.id }
+            if (mode === 'password') body.password = value
+            if (mode === 'code') body.code = value
+            if (mode === 'passphrase') body.keyPassphrase = value
+            await api('/connect', { method: 'POST', body: JSON.stringify(body) })
+          }
+          dialogStore.close()
+          after?.()
         } catch (e) {
-          setPicker({ machine, path: path || '', entries: [], truncated: false, loading: false, error: e.message, manual: '' })
+          if (AUTH_CODES.includes(e.code) && modeOf(e.code) !== mode) {
+            setMode(modeOf(e.code))
+            setValue('')
+            setError('')
+          } else {
+            setError(e.message)
+          }
+        } finally {
+          setBusy(false)
         }
-      }, [])
+      }
 
-      const removeWorkspace = useCallback(
-        async (workspaceId) => {
-          try {
-            await api('/workspaces', { method: 'POST', body: JSON.stringify({ action: 'delete', workspaceId }) })
-            await load()
-          } catch (e) {
-            setError(e.message)
-          }
-        },
-        [load],
-      )
-
-      const removeMachine = useCallback(
-        async (machine, deleteWorkspaces) => {
-          try {
-            await api('/machines', { method: 'POST', body: JSON.stringify({ action: 'delete', id: machine.id, deleteWorkspaces }) })
-            setConfirmDelete(null)
-            await load()
-          } catch (e) {
-            setError(e.message)
-          }
-        },
-        [load],
-      )
-
-      if (view.kind === 'form') {
-        return h(
+      return h(
+        'form',
+        { className: 'dshr-form', onSubmit: (event) => void submit(event) },
+        h('h2', { className: 'dshr-sheet-title' }, title),
+        h('p', { className: 'dshr-sheet-desc' }, desc),
+        mode === 'trust'
+          ? null
+          : h('input', {
+              className: 'dshr-input',
+              ref: input,
+              type: mode === 'password' || mode === 'passphrase' ? 'password' : 'text',
+              inputMode: mode === 'code' ? 'numeric' : undefined,
+              autoComplete: 'off',
+              value,
+              onChange: (event) => setValue(event.target.value),
+            }),
+        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        h(
           'div',
-          { className: 'dshr-panel' },
-          h(MachineForm, {
-            machine: view.machine,
-            onCancel: () => setView({ kind: 'list' }),
-            onSaved: async () => {
-              setView({ kind: 'list' })
-              await load()
-            },
-          }),
-        )
-      }
+          { className: 'dshr-sheet-actions' },
+          h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'auth.cancel')),
+          h(
+            'button',
+            { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy || (mode !== 'trust' && !value) },
+            mode === 'trust' ? text(t, 'auth.trust.continue') : text(t, 'auth.continue'),
+          ),
+        ),
+      )
+    }
 
-      if (!state) {
-        return h('div', { className: 'dshr-empty' }, '正在打开…')
-      }
+    function modeOf(code) {
+      if (code === 'NEED_CODE') return 'code'
+      if (code === 'NEED_PASSPHRASE') return 'passphrase'
+      if (code === 'HOSTKEY_MISMATCH') return 'trust'
+      return 'password'
+    }
 
-      const machines = state.machines || []
+    // ------------------------------------------------------------- confirm
+    function ConfirmDialog({ machine, onDone, t }) {
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const count = (machine.workspaces || []).length
+
+      async function remove(deleteWorkspaces) {
+        setBusy(true)
+        setError('')
+        try {
+          await api('/machines', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'delete', id: machine.id, deleteWorkspaces }),
+          })
+          dialogStore.close()
+          onDone?.()
+        } catch (e) {
+          setError(e.message)
+        } finally {
+          setBusy(false)
+        }
+      }
 
       return h(
         'div',
-        { className: 'dshr-panel' },
+        { className: 'dshr-form' },
+        h('h2', { className: 'dshr-sheet-title' }, text(t, 'confirm.delete.title')),
+        h('p', { className: 'dshr-sheet-desc' }, machine.name || machine.host),
+        h('p', { className: 'dshr-sheet-desc' }, text(t, 'confirm.delete.desc')),
+        count ? h('p', { className: 'dshr-sheet-desc' }, `${text(t, 'confirm.delete.withWorkspaces')} (${count})`) : null,
+        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-bar' },
-          h('div', { className: 'dshr-brand' }, h(Icon, { size: 16 }), '远程服务器'),
-          h('div', { className: 'dshr-spacer' }),
-          h('button', { className: 'dshr-btn', onClick: () => void load() }, '刷新'),
-          h('button', { className: 'dshr-btn primary', onClick: () => setView({ kind: 'form', machine: null }) }, '添加服务器'),
+          { className: 'dshr-sheet-actions' },
+          h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'confirm.cancel')),
+          count
+            ? h(Btn, { kind: 'secondary', onClick: () => void remove(false), disabled: busy }, text(t, 'confirm.delete.only'))
+            : null,
+          h(
+            'button',
+            { type: 'button', className: 'dshr-btn dshr-btn-danger', disabled: busy, onClick: () => void remove(count > 0) },
+            count ? text(t, 'confirm.delete.all') : text(t, 'panel.action.delete'),
+          ),
         ),
-        state.localOnlyWarning
-          ? h('div', { className: 'dshr-warn' }, '这台 DSH 没有设密码，和你在同一个网络的人可能打开它，并用你的服务器。')
-          : null,
-        error
+      )
+    }
+
+    // ------------------------------------------------------------- overlay
+    function Overlay({ t }) {
+      const dialog = useDialog()
+
+      useEffect(() => {
+        if (!dialog) return undefined
+        const onKey = (event) => {
+          if (event.key === 'Escape') dialogStore.close()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [dialog])
+
+      if (!dialog) return null
+
+      return h(
+        'div',
+        {
+          className: 'dshr-mask',
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) dialogStore.close()
+          },
+        },
+        h(
+          'div',
+          { className: 'dshr-sheet', role: 'dialog', 'aria-modal': 'true' },
+          dialog.kind === 'form'
+            ? h(MachineForm, { machine: dialog.machine, onDone: dialog.onDone, t })
+            : dialog.kind === 'auth'
+              ? h(AuthDialog, { machine: dialog.machine, code: dialog.code, after: dialog.after, t })
+              : h(ConfirmDialog, { machine: dialog.machine, onDone: dialog.onDone, t }),
+        ),
+      )
+    }
+
+    // --------------------------------------------------------------- badge
+    function RemoteBadge({ sessionId, t, useWorkspaces }) {
+      const state = useRemoteState()
+      const workspace = useWorkspaces((snapshot) => (snapshot?.items || []).find((item) => item.sessionIds.includes(sessionId)))
+      if (!workspace) return null
+      const binding = bindingForWorkspace(state, workspace.workspaceId)
+      if (!binding) return null
+      const { machine } = binding
+      const status = machine.status === 'connected' ? 'connected' : machine.needs ? 'warn' : 'idle'
+      const label = `${text(t, 'badge.remote')} · ${machine.name || machine.host} · ${text(t, statusKey(machine))}`
+      return h(
+        'span',
+        { className: 'dshr-badge', title: label, 'aria-label': label, role: 'img' },
+        h(IconServer, { size: 13 }),
+        h('span', { className: 'dshr-badge-dot', 'data-state': status, 'aria-hidden': 'true' }),
+      )
+    }
+
+    // ------------------------------------------------------------ tool card
+    function RemoteExecView({ block, phase, useDisclosure, cwd, t, home }) {
+      const state = useRemoteState()
+      const { expanded, toggle } = useDisclosure()
+      const machine = machineForCwd(state, cwd)
+      const host = machine ? machine.name || machine.host : ''
+      const command = commandOf(block)
+      const output = phase === 'result' ? outputOf(block) : ''
+      const exit = phase === 'result' ? exitOf(output) : null
+      const duration = phase === 'result' && block.callTime ? block.time - block.callTime : null
+      const failed = phase === 'result' ? Boolean(block.isError) || (exit !== null && exit !== 0) : false
+      const stateName = phase === 'result' ? (failed ? 'error' : 'ok') : 'running'
+
+      const summary =
+        phase === 'result'
+          ? failed
+            ? [text(t, 'tool.fail'), exit !== null ? `${text(t, 'tool.exit')} ${exit}` : '', seconds(duration)].filter(Boolean).join(' · ')
+            : [text(t, 'tool.ok'), seconds(duration), exit === 0 ? 'exit 0' : ''].filter(Boolean).join(' · ')
+          : text(t, 'tool.running')
+
+      return h(
+        'div',
+        { className: 'dshr-tool' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'dshr-tool-head',
+            onClick: () => toggle(),
+            'aria-expanded': Boolean(expanded),
+            'aria-label': expanded ? text(t, 'tool.collapse') : text(t, 'tool.expand'),
+          },
+          h('span', { className: 'dshr-tool-icon' }, h(IconServer, { size: 14 })),
+          h('span', { className: 'dshr-tool-host' }, host || text(t, 'tool.title')),
+          h('code', { className: 'dshr-tool-cmd' }, command || 'remote_exec'),
+          h('span', { className: 'dshr-tool-state', 'data-state': stateName }, summary),
+          h('span', { className: expanded ? 'dshr-tool-chev open' : 'dshr-tool-chev' }, h(IconChevron, { size: 14 })),
+        ),
+        expanded
           ? h(
               'div',
-              { className: 'dshr-error' },
-              error,
-              h('button', { className: 'dshr-link', onClick: () => setError('') }, '知道了'),
-            )
-          : null,
-        notice
-          ? h(
-              'div',
-              { className: 'dshr-notice' },
-              h('b', null, `已进入 ${notice.title}`),
-              h('p', null, `直接在右边的对话里说要做什么，比如：`),
-              ...EXAMPLES.map((example) =>
-                h(
-                  'div',
-                  { className: 'dshr-example', key: example },
-                  h('span', null, example),
-                  h('button', { className: 'dshr-link', onClick: () => copy(example) }, '复制'),
-                ),
-              ),
-              notice.fallback ? h('p', { className: 'dshr-hint' }, '已创建好，点左边栏「远程 · …」进入。') : null,
-            )
-          : null,
-        machines.length === 0
-          ? h(
-              'div',
-              { className: 'dshr-empty-card' },
-              h('h1', null, '让你的 AI 连上你自己的服务器'),
-              h('p', null, '在上面查东西、改配置、跑命令。'),
-              h('button', { className: 'dshr-btn primary', onClick: () => setView({ kind: 'form', machine: null }) }, '添加服务器'),
-            )
-          : h(
-              'div',
-              { className: 'dshr-list' },
-              ...machines.map((machine) =>
-                h(
-                  'div',
-                  { className: 'dshr-card', key: machine.id },
-                  h(
-                    'div',
-                    { className: 'dshr-card-head' },
-                    h('b', null, machine.name),
-                    h('span', { className: `dshr-status ${machine.status}` }, statusText(machine)),
-                  ),
-                  h('div', { className: 'dshr-meta' }, `${machine.username}@${machine.host}${machine.port !== 22 ? `:${machine.port}` : ''}`),
-                  machine.keyFileName ? h('div', { className: 'dshr-meta' }, `密钥 ${machine.keyFileName}`) : null,
-                  h(
-                    'div',
-                    { className: 'dshr-actions' },
-                    machine.needs === 'key'
-                      ? h('button', { className: 'dshr-btn primary', onClick: () => setView({ kind: 'form', machine }) }, '选择密钥')
-                      : machine.status === 'connected' || machine.auth !== 'password'
-                        ? h('button', { className: 'dshr-btn primary', onClick: () => void enterOrConnect(machine), disabled: busy !== '' }, busy === 'enter' ? '正在进入…' : '进入服务器')
-                        : h('button', { className: 'dshr-btn primary', onClick: () => void connect(machine), disabled: busy !== '' }, busy === `connect:${machine.id}` ? '正在连接…' : '连接'),
-                    machine.status === 'connected' || machine.auth !== 'password'
-                      ? h('button', { className: 'dshr-btn', onClick: () => void openPicker(machine, machine.workspaces?.[0]?.remoteRoot) }, '换个目录…')
-                      : null,
-                    h('button', { className: 'dshr-btn', onClick: () => setView({ kind: 'form', machine }) }, '编辑'),
-                    h('button', { className: 'dshr-btn danger', onClick: () => setConfirmDelete(machine) }, '删除'),
-                  ),
-                  machine.workspaces?.length
-                    ? h(
-                        'div',
-                        { className: 'dshr-ws' },
-                        ...machine.workspaces.map((workspace) =>
-                          h(
-                            'div',
-                            { className: 'dshr-ws-row', key: workspace.workspaceId },
-                            h('span', { className: 'dshr-ws-title' }, workspace.title),
-                            h('span', { className: 'dshr-ws-path' }, workspace.remoteRoot),
-                            h('button', { className: 'dshr-link', onClick: () => void enter(machine.id, workspace.remoteRoot) }, '进入'),
-                            h('button', { className: 'dshr-link danger', onClick: () => void removeWorkspace(workspace.workspaceId) }, '删除'),
-                          ),
-                        ),
-                      )
-                    : null,
-                ),
-              ),
-            ),
-        authPrompt
-          ? h(
-              'div',
-              { className: 'dshr-modal' },
+              { className: 'dshr-tool-body' },
               h(
                 'div',
-                { className: 'dshr-dialog' },
-                h(
-                  'h3',
-                  null,
-                  authPrompt.mode === 'code'
-                    ? '还要一个动态验证码'
-                    : authPrompt.mode === 'passphrase'
-                      ? '这把密钥设了密码'
-                      : authPrompt.mode === 'password'
-                        ? '输入登录密码'
-                        : '这台服务器和上次连的不一样',
-                ),
-                h(
-                  'p',
-                  null,
-                  authPrompt.mode === 'code'
-                    ? '输入手机上的 6 位数字。'
-                    : authPrompt.mode === 'passphrase'
-                      ? '输入密钥的密码。'
-                      : authPrompt.mode === 'password'
-                        ? '只保存在内存，DSH 重启后要再输一次。'
-                        : '可能重装过。如果是你重装的，可以继续；不确定就先别连。',
-                ),
-                authPrompt.mode === 'trust'
-                  ? null
-                  : h('input', {
-                      className: 'dshr-input',
-                      type: authPrompt.mode === 'code' ? 'text' : 'password',
-                      inputMode: authPrompt.mode === 'code' ? 'numeric' : undefined,
-                      autoFocus: true,
-                      value: authPrompt.value,
-                      onChange: (event) => setAuthPrompt({ ...authPrompt, value: event.target.value }),
-                      onKeyDown: (event) => {
-                        if (event.key === 'Enter') void submitPrompt()
-                      },
-                    }),
-                h(
-                  'div',
-                  { className: 'dshr-actions' },
-                  h('button', { className: 'dshr-btn primary', onClick: () => void submitPrompt(), disabled: busy !== '' }, authPrompt.mode === 'trust' ? '继续连接' : '继续'),
-                  h('button', { className: 'dshr-btn', onClick: () => setAuthPrompt(null) }, '取消'),
-                ),
+                { className: 'dshr-tool-body-head' },
+                command ? h('button', { type: 'button', className: 'dshr-link', onClick: () => void copy(command) }, text(t, 'tool.copy')) : null,
               ),
-            )
-          : null,
-        confirmDelete
-          ? h(
-              'div',
-              { className: 'dshr-modal' },
-              h(
-                'div',
-                { className: 'dshr-dialog' },
-                h('h3', null, `删掉「${confirmDelete.name}」？`),
-                (confirmDelete.workspaces?.length || 0) > 0
-                  ? h('p', null, `它下面还有 ${confirmDelete.workspaces.length} 个远程工作区，删掉后打不开。聊天记录会留着。`)
-                  : h('p', null, '删掉后要重新添加才能再用。'),
-                h(
-                  'div',
-                  { className: 'dshr-actions' },
-                  confirmDelete.workspaces?.length
-                    ? h('button', { className: 'dshr-btn danger', onClick: () => void removeMachine(confirmDelete, true) }, '删除服务器和它的工作区')
-                    : null,
-                  h('button', { className: 'dshr-btn', onClick: () => void removeMachine(confirmDelete, false) }, '只删服务器'),
-                  h('button', { className: 'dshr-btn', onClick: () => setConfirmDelete(null), autoFocus: true }, '取消'),
-                ),
-              ),
-            )
-          : null,
-        picker
-          ? h(
-              'div',
-              { className: 'dshr-modal' },
-              h(
-                'div',
-                { className: 'dshr-dialog' },
-                h('h3', null, '选一个目录'),
-                h('div', { className: 'dshr-path' }, picker.path || '主目录'),
-                picker.loading
-                  ? h('p', null, '正在读取…')
-                  : picker.error
-                    ? h('p', { className: 'dshr-error-text' }, picker.error)
-                    : h(
-                        'div',
-                        { className: 'dshr-dirs' },
-                        picker.path && picker.path !== '/'
-                          ? h(
-                              'button',
-                              {
-                                className: 'dshr-dir',
-                                onClick: () => {
-                                  const parent = picker.path.replace(/\/[^/]+$/, '') || '/'
-                                  void openPicker(picker.machine, parent)
-                                },
-                              },
-                              '..',
-                            )
-                          : null,
-                        ...(picker.entries || []).map((name) =>
-                          h(
-                            'button',
-                            {
-                              className: 'dshr-dir',
-                              key: name,
-                              onClick: () => void openPicker(picker.machine, `${picker.path === '/' ? '' : picker.path}/${name}`),
-                            },
-                            name,
-                          ),
-                        ),
-                      ),
-                picker.truncated ? h('p', { className: 'dshr-hint' }, '目录太多，直接输入路径。') : null,
-                h(
-                  'div',
-                  { className: 'dshr-row' },
-                  h('input', {
-                    className: 'dshr-input',
-                    placeholder: '或直接输入路径',
-                    value: picker.manual || '',
-                    onChange: (event) => setPicker({ ...picker, manual: event.target.value }),
-                  }),
-                  h(
-                    'button',
-                    {
-                      className: 'dshr-btn',
-                      onClick: () => void enter(picker.machine.id, picker.manual || picker.path),
-                      disabled: busy !== '',
-                    },
-                    picker.manual ? '到这里' : '在这里进入',
-                  ),
-                ),
-                h(
-                  'div',
-                  { className: 'dshr-actions' },
-                  h('button', { className: 'dshr-btn', onClick: () => setPicker(null) }, '取消'),
-                ),
-              ),
+              output || phase === 'result'
+                ? h('pre', { className: 'dshr-code' }, cleanOutput(output) || text(t, 'tool.empty'))
+                : h('p', { className: 'dshr-field-hint' }, text(t, 'tool.running')),
+              /\[输出已截断\]/.test(output) ? h('p', { className: 'dshr-field-hint' }, text(t, 'tool.truncated')) : null,
             )
           : null,
       )
     }
 
+    // ---------------------------------------------------------------- styles
     const CSS = `
-.dshr-panel{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--dsh-bg,#0f1115);color:var(--dsh-fg,#e7e9ee);font:13px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto}
-.dshr-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(127,127,127,.22);position:sticky;top:0;background:var(--dsh-bg,#0f1115);z-index:2}
-.dshr-brand{display:flex;align-items:center;gap:7px;font-weight:700}
-.dshr-spacer{flex:1}
-.dshr-btn{appearance:none;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.10);color:inherit;border-radius:7px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
-.dshr-btn:hover{background:rgba(127,127,127,.18)}
-.dshr-btn:disabled{opacity:.45;cursor:default}
-.dshr-btn.primary{background:#2f81f7;border-color:#2f81f7;color:#fff}
-.dshr-btn.danger{color:#ffb4ae;border-color:rgba(248,81,73,.35)}
-.dshr-link{appearance:none;border:0;background:none;color:#6cb6ff;font:inherit;font-size:12px;cursor:pointer;padding:0}
-.dshr-link.danger{color:#ffb4ae}
-.dshr-list{display:flex;flex-direction:column;gap:10px;padding:12px}
-.dshr-card{border:1px solid rgba(127,127,127,.22);background:rgba(127,127,127,.06);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
-.dshr-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dshr-status{font-size:12px;color:var(--dsh-muted,#9aa4b2)}
-.dshr-status.connected{color:#3fb950}
-.dshr-meta{font-size:12px;color:var(--dsh-muted,#9aa4b2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.dshr-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}
-.dshr-ws{border-top:1px dashed rgba(127,127,127,.22);margin-top:6px;padding-top:6px;display:flex;flex-direction:column;gap:4px}
-.dshr-ws-row{display:flex;gap:8px;align-items:center;font-size:12px}
-.dshr-ws-title{font-weight:600}
-.dshr-ws-path{color:var(--dsh-muted,#9aa4b2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.dshr-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dsh-muted,#9aa4b2)}
-.dshr-empty-card{margin:32px 12px;padding:28px;border:1px solid rgba(127,127,127,.22);border-radius:14px;background:rgba(127,127,127,.05);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.dshr-empty-card h1{font-size:20px;margin:0}
-.dshr-empty-card p{margin:0;color:var(--dsh-muted,#9aa4b2)}
-.dshr-form{display:flex;flex-direction:column;gap:12px;padding:16px;max-width:620px}
-.dshr-form h2{font-size:18px;margin:0}
+.dshr-root{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);overflow:auto}
+.dshr-page{flex:1;min-height:0;overflow:auto;padding:calc(28px + var(--dsh-frame-top-clearance,0px)) 24px 40px}
+.dshr-inner{max-width:960px;margin:0 auto}
+.dshr-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.dshr-title{margin:0;font:var(--dsw-font-s-strong-14);color:var(--dsw-alias-label-primary)}
+.dshr-sub{margin:4px 0 0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dshr-head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.dshr-btn{height:28px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;white-space:nowrap}
+.dshr-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshr-btn:disabled{opacity:.4;cursor:default}
+.dshr-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
+.dshr-btn-primary:hover{background:var(--dsw-alias-button-primary-hover)}
+.dshr-btn-danger{background:transparent;border-color:transparent;color:var(--dsw-alias-state-error-primary)}
+.dshr-btn-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger)}
+.dshr-icon-btn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dshr-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dshr-icon-btn-danger:hover{color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-interactive-bg-hover-danger)}
+.dshr-list{display:flex;flex-direction:column;gap:2px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:6px;background:var(--dsw-alias-bg-layer-1)}
+.dshr-item{border-radius:var(--dsw-radius-md)}
+.dshr-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshr-item-main{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;box-sizing:border-box}
+.dshr-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}
+.dshr-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
+.dshr-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
+.dshr-item-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dshr-item-title{font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshr-item-meta{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshr-sep{opacity:.6}
+.dshr-item-actions{display:flex;align-items:center;gap:4px;flex:none}
+.dshr-sub-list{padding:0 10px 8px 27px;display:flex;flex-direction:column;gap:2px}
+.dshr-sub{display:flex;align-items:center;gap:8px;min-height:26px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary)}
+.dshr-sub-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshr-sub-path{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.dshr-link{border:0;background:transparent;padding:0 2px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:var(--dsw-radius-xs)}
+.dshr-link:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.dshr-link-danger{color:var(--dsw-alias-state-error-primary)}
+.dshr-link-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
+.dshr-banner{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 12px;border-radius:var(--dsw-radius-md);font:var(--dsw-font-xxs-12)}
+.dshr-banner[data-kind=warn]{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
+.dshr-banner[data-kind=error]{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
+.dshr-banner-text{flex:1;min-width:0}
+.dshr-banner .dshr-link{color:inherit}
+.dshr-notice{margin:12px 0;padding:12px 14px;border-radius:var(--dsw-radius-lg);border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:6px}
+.dshr-notice-title{font:var(--dsw-font-xs-strong-13)}
+.dshr-notice-desc{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dshr-examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.dshr-example{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
+.dshr-example:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dshr-example-copy{color:var(--dsw-alias-label-tertiary)}
+.dshr-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshr-empty-icon{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);margin-bottom:4px}
+.dshr-empty-title{margin:0;font:var(--dsw-font-m-18);font-weight:500}
+.dshr-empty-desc{margin:0 0 6px;max-width:420px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dshr-loading{padding:40px 0;text-align:center;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12)}
+.dshr-history{margin-top:28px}
+.dshr-section{margin:0 0 8px;font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-tertiary);font-weight:500}
+.dshr-history-list{display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:4px 6px;background:var(--dsw-alias-bg-layer-1)}
+.dshr-history-row{display:flex;align-items:center;gap:10px;min-height:28px;padding:0 6px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dshr-history-time{font-family:var(--ds-font-family-code);flex:none;width:38px}
+.dshr-history-name{color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.dshr-history-action{flex:none}
+.dshr-history-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
+.dshr-history-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
+.dshr-mask{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dsw-alias-bg-mask-1)}
+.dshr-sheet{width:min(480px,100%);max-height:min(82vh,760px);overflow:auto;box-sizing:border-box;padding:20px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary)}
+.dshr-sheet-title{margin:0 0 4px;font:var(--dsw-font-s-strong-14)}
+.dshr-sheet-desc{margin:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dshr-form{display:flex;flex-direction:column;gap:12px}
+.dshr-form .dshr-sheet-desc{margin-top:-4px}
 .dshr-field{display:flex;flex-direction:column;gap:5px}
-.dshr-field label{font-size:12px;color:var(--dsh-muted,#9aa4b2)}
-.dshr-input{border:1px solid rgba(127,127,127,.28);background:rgba(0,0,0,.16);color:inherit;border-radius:7px;padding:7px 9px;font:inherit;font-size:13px;min-width:0}
-.dshr-hint{font-size:11.5px;color:var(--dsh-muted,#9aa4b2)}
-.dshr-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.dshr-choice{display:flex;gap:8px}
-.dshr-choice-btn{border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;border-radius:7px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
-.dshr-choice-btn.active{border-color:#2f81f7;background:rgba(47,129,247,.16)}
-.dshr-drop{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px dashed rgba(127,127,127,.35);border-radius:10px;padding:12px}
-.dshr-drop.dragging{border-color:#2f81f7;background:rgba(47,129,247,.08)}
-.dshr-key-row{display:flex;gap:10px;align-items:center;font-size:12px}
-.dshr-advanced{display:flex;flex-direction:column;gap:10px;padding:10px;border:1px dashed rgba(127,127,127,.25);border-radius:10px}
-.dshr-error{max-width:620px;margin:8px 12px;padding:9px 12px;border:1px solid rgba(248,81,73,.35);background:rgba(248,81,73,.08);border-radius:9px;color:#ffb4ae;font-size:12.5px;display:flex;gap:10px;justify-content:space-between;align-items:center}
-.dshr-warn{margin:8px 12px;padding:8px 12px;border:1px solid rgba(210,153,34,.35);background:rgba(210,153,34,.08);border-radius:9px;color:#e3b341;font-size:12px}
-.dshr-notice{margin:8px 12px;padding:10px 12px;border:1px solid rgba(63,185,80,.3);background:rgba(63,185,80,.07);border-radius:10px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
-.dshr-notice p{margin:4px 0 0;color:var(--dsh-muted,#9aa4b2)}
-.dshr-example{display:flex;gap:10px;align-items:center;justify-content:space-between}
-.dshr-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
-.dshr-dialog{width:min(520px,100%);max-height:80vh;overflow:auto;background:var(--dsh-bg,#0f1115);border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
-.dshr-dialog h3{margin:0;font-size:15px}
-.dshr-dialog p{margin:0;color:var(--dsh-muted,#9aa4b2);font-size:12.5px}
-.dshr-path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#9ecbff;word-break:break-all}
-.dshr-dirs{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto}
-.dshr-dir{border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.08);color:inherit;border-radius:7px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
-.dshr-dir:hover{background:rgba(127,127,127,.18)}
-.dshr-error-text{color:#ffb4ae;font-size:12px}
+.dshr-field-label{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-secondary)}
+.dshr-field-hint{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dshr-input{height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-specific-input-major);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.dshr-input:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;border-color:transparent}
+.dshr-input-row{display:flex;align-items:center;gap:8px}
+.dshr-segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
+.dshr-segment{height:26px;padding:0 12px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-strong-12);cursor:pointer}
+.dshr-segment.active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft)}
+.dshr-drop{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:.5px dashed var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md)}
+.dshr-drop.dragging{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.dshr-key-row{display:flex;align-items:center;gap:10px;min-height:28px}
+.dshr-key-name{font-family:var(--ds-font-family-code);font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.dshr-advanced{display:flex;flex-direction:column;gap:12px;padding:12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
+.dshr-sheet-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.dshr-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dshr-spinner{width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:dshr-spin .7s linear infinite;flex:none}
+@keyframes dshr-spin{to{transform:rotate(360deg)}}
+.dshr-badge{display:inline-flex;align-items:center;gap:4px;height:16px;margin-left:6px;color:var(--dsw-alias-label-tertiary);flex:none}
+.dshr-badge-dot{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+.dshr-badge-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
+.dshr-badge-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
+.dshr-tool{margin:6px 0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.dshr-tool-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 12px;box-sizing:border-box;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.dshr-tool-head:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshr-tool-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}
+.dshr-tool-host{flex:none;font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshr-tool-cmd{flex:1;min-width:0;font-family:var(--ds-font-family-code);font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshr-tool-state{flex:none;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:inline-flex;align-items:center;gap:4px}
+.dshr-tool-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
+.dshr-tool-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
+.dshr-tool-chev{display:inline-flex;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-fast) var(--ds-ease-in-out)}
+.dshr-tool-chev.open{transform:rotate(180deg)}
+.dshr-tool-body{border-top:.5px solid var(--dsw-alias-border-l1);padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.dshr-tool-body-head{display:flex;justify-content:flex-end}
+.dshr-code{margin:0;max-height:320px;overflow:auto;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:11px;line-height:19px;white-space:pre-wrap;word-break:break-word}
+@media (max-width:560px){.dshr-head{flex-direction:column;align-items:stretch;gap:10px}.dshr-head-actions{margin-left:0}.dshr-item-main{flex-wrap:wrap}.dshr-item-actions{margin-left:27px}}
+@media (prefers-reduced-motion:reduce){.dshr-spinner{animation:none}.dshr-tool-chev{transition:none}}
 `
 
+    // ------------------------------------------------------------------ apply
     return {
-      inject: ['slots'],
+      inject: ['slots', 'uiWorkspace', 'locale'],
       apply(ctx) {
-        services = { uiWorkspace: ctx.uiWorkspace, layout: ctx.layout }
+        services = { uiWorkspace: ctx.uiWorkspace }
+        const t = typeof ctx.locale?.bind === 'function' ? ctx.locale.bind(NS) : (key) => key
+
+        ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'dsh-remote-ssh: dictionaries')
 
         ctx.effect(() => {
           const style = document.createElement('style')
-          style.dataset.dshRemoteSsh = '1'
+          style.dataset.pluginCss = 'dsh-remote-ssh'
           style.textContent = CSS
           document.head.appendChild(style)
           return () => style.remove()
-        })
+        }, 'dsh-remote-ssh: styles')
 
-        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel)))
+        ctx.effect(() => () => store.stop(), 'dsh-remote-ssh: poller')
+
+        ctx.effect(() =>
+          ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, Panel)),
+        )
 
         ctx.effect(() =>
           ctx.slots.inject('sidebar.panellist', () =>
-            ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 8, label: () => '远程' }, Icon),
+            ctx.slots.register(
+              { name: 'sidebar.panellist', id: PANEL_ID, order: 8, locale: NS, label: () => text(t, 'panel.title') },
+              function PanelIcon({ size = 18, active }) {
+                return h(
+                  'span',
+                  { className: active ? 'dshr-panel-icon active' : 'dshr-panel-icon', style: { color: active ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-tertiary)' } },
+                  h(IconServer, { size }),
+                )
+              },
+            ),
+          ),
+        )
+
+        ctx.effect(() =>
+          ctx.slots.inject('shell.overlay', () =>
+            ctx.slots.register({ name: 'shell.overlay', id: 'dsh-remote-ssh.dialog', locale: NS }, Overlay),
+          ),
+        )
+
+        ctx.effect(() =>
+          ctx.slots.inject('sidebar.session.row.trailing', () =>
+            ctx.slots.register({ name: 'sidebar.session.row.trailing', id: 'dsh-remote-ssh', order: 4, locale: NS }, RemoteBadge),
+          ),
+        )
+
+        ctx.effect(() =>
+          ctx.slots.inject('tool.call.toolview', () =>
+            ctx.slots.register({ name: 'tool.call.toolview', key: 'remote_exec', locale: NS }, RemoteExecView),
           ),
         )
       },

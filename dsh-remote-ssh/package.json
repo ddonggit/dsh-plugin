@@ -1,9 +1,9 @@
 {
   "name": "dsh-remote-ssh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "在 DSH 里连接服务器：每台服务器一个远程工作区，模型用 remote_exec 在远端执行命令。",
+  "description": "在 DSH 里连自己的服务器：每台服务器一个远程工作区，会话与本机会话同列并单独标识。",
   "main": "./index.js",
   "license": "MIT",
   "exports": {

@@ -175,6 +175,7 @@ function publicMachine(machine, { workspaces, pool, secrets }) {
       workspaceId: binding.workspaceId,
       title: binding.title,
       remoteRoot: binding.remoteRoot,
+      localDir: binding.localDir,
     })),
   }
 }
@@ -305,12 +306,14 @@ export function registerRoutes(ctx, { dataDir, store, secrets, pool, workspaces,
         throw Object.assign(new Error('先点「连接」，再进入服务器。'), { code: 'NEED_PASSWORD' })
       }
       const home = await homeOf(machine)
+      // One workspace per server: the remote root is always the login home, so
+      // the sidebar shows a single group named after the machine. The model can
+      // still `cd` anywhere through remote_exec's cwd.
       const binding = await workspaces.enter({
         machine,
         secret: secretFor(machine),
         pool,
         home,
-        remoteRoot: body.path,
       })
       sendJson(res, 200, {
         ok: true,
