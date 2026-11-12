@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { paths } from './config.js'
 import { normalizeRemotePath } from './dirs.js'
+import { userError } from './errors.js'
 import { ensureDir, readJson, writeJsonAtomic } from './settings.js'
 import { shellQuote } from './ssh.js'
 
@@ -26,11 +27,20 @@ function titleFor(machine, remoteRoot, home) {
  * Owns the local workspace directories and the sync index used by tool routing.
  * The index is rebuilt from meta files at boot, so routing survives restarts.
  */
-export function createWorkspaceService({ dataDir, registry, logger }) {
+export function createWorkspaceService({ dataDir, registry, getRegistry, logger }) {
   const byCwd = new Map()
   const byKey = new Map()
   const byWorkspaceId = new Map()
   const pendingEnters = new Map()
+
+  // The registry is a Cordis service that may be replaced (plugin reload) or
+  // simply not be mounted yet when this plugin applies. Capture it lazily so a
+  // later request always talks to the live service instead of a stale value
+  // taken once at startup.
+  function resolveRegistry() {
+    const current = typeof getRegistry === 'function' ? getRegistry() : registry
+    return current && typeof current.create === 'function' ? current : undefined
+  }
 
   function remember(binding) {
     byCwd.set(binding.localDir, binding)
@@ -60,45 +70,82 @@ export function createWorkspaceService({ dataDir, registry, logger }) {
 
     const localId = randomUUID()
     const localDir = paths.workspaceDir(dataDir, localId)
-    await ensureDir(localDir, 0o700)
-    const file = paths.notice(dataDir, localId)
-    await fs.writeFile(file, noticeText(machine, realRemote), { mode: 0o644 })
+    let workspace
+    let registered = false
+    let active = resolveRegistry()
+    try {
+      await ensureDir(localDir, 0o700)
+      const file = paths.notice(dataDir, localId)
+      await fs.writeFile(file, noticeText(machine, realRemote), { mode: 0o644 })
 
-    const title = titleFor(machine, realRemote, home)
-    if (!registry) {
-      throw new Error('工作区服务没准备好，重启一次 DSH。')
-    }
-    const workspace = await registry.create(localDir, title)
-    const workspaceId = workspace.id
-    const realLocal = await fs.realpath(localDir)
+      const title = titleFor(machine, realRemote, home)
+      if (!active) {
+        throw userError('WORKSPACE_UNAVAILABLE', 'DSH 的工作区服务还没准备好，重启一次再进这台服务器。')
+      }
+      try {
+        workspace = await active.create(localDir, title)
+      } catch (error) {
+        // A stale registry object (for example one captured before a plugin
+        // reload) throws here. Re-read the service once and only then report a
+        // failure, so a replaced service does not need a DSH restart.
+        const retry = resolveRegistry()
+        if (!retry || retry === active) {
+          const wrapped = userError('WORKSPACE_CREATE_FAILED', '远程工作区没建起来，重启一次 DSH 再试。')
+          wrapped.detail = String(error?.message ?? error ?? '')
+          wrapped.cause = error
+          throw wrapped
+        }
+        active = retry
+        workspace = await active.create(localDir, title)
+      }
+      registered = true
+      const workspaceId = workspace.id
+      const realLocal = await fs.realpath(localDir)
 
-    const meta = {
-      version: 1,
-      machineId: machine.id,
-      host: machine.host,
-      port: machine.port,
-      username: machine.username,
-      remoteRoot: realRemote,
-      title,
-      workspaceId,
-      createdAt: new Date().toISOString(),
-    }
-    await writeJsonAtomic(paths.meta(dataDir, localId), meta, 0o600)
+      const meta = {
+        version: 1,
+        machineId: machine.id,
+        host: machine.host,
+        port: machine.port,
+        username: machine.username,
+        remoteRoot: realRemote,
+        title,
+        workspaceId,
+        createdAt: new Date().toISOString(),
+      }
 
-    const binding = {
-      localId,
-      localDir: realLocal,
-      workspaceId,
-      machineId: machine.id,
-      host: machine.host,
-      port: machine.port,
-      username: machine.username,
-      remoteRoot: realRemote,
-      title,
+      const binding = {
+        localId,
+        localDir: realLocal,
+        workspaceId,
+        machineId: machine.id,
+        host: machine.host,
+        port: machine.port,
+        username: machine.username,
+        remoteRoot: realRemote,
+        title,
+      }
+      await writeJsonAtomic(paths.meta(dataDir, localId), meta, 0o600)
+      remember(binding)
+      logger?.info?.(`[dsh-remote-ssh] workspace ${title} -> ${realRemote}`)
+      return { ...binding, created: true }
+    } catch (error) {
+      // A failed enter must not leave an empty directory (or a registry record)
+      // behind; every retry used to accumulate one more orphan workspace dir.
+      if (registered && workspace) {
+        try {
+          await active.delete?.(workspace.id)
+        } catch {
+          /* the registration may already be gone */
+        }
+      }
+      try {
+        await fs.rm(localDir, { recursive: true, force: true })
+      } catch {
+        /* best effort */
+      }
+      throw error
     }
-    remember(binding)
-    logger?.info?.(`[dsh-remote-ssh] workspace ${title} -> ${realRemote}`)
-    return { ...binding, created: true }
   }
 
   return {

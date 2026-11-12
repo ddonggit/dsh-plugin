@@ -121,3 +121,58 @@ test('concurrent enter calls share one workspace registration', async () => {
   assert.equal(first.workspaceId, second.workspaceId)
   assert.equal(service.list('m1').length, 1)
 })
+
+test('missing workspace service reports a coded error and leaves no directory', async () => {
+  const dir = await tempDir()
+  const service = await createWorkspaceService({ dataDir: dir }).load()
+  await assert.rejects(
+    () => service.enter({ machine: MACHINE, secret: {}, pool: fakePool('/root'), home: '/root' }),
+    (error) => error.code === 'WORKSPACE_UNAVAILABLE',
+  )
+  const leftovers = await fs.readdir(path.join(dir, 'workspaces')).catch(() => [])
+  assert.deepEqual(leftovers, [])
+})
+
+test('a registry failure is coded and cleans the half-built workspace', async () => {
+  const dir = await tempDir()
+  const registry = {
+    async create() {
+      throw new Error('workspace registry is not started yet')
+    },
+  }
+  const service = await createWorkspaceService({ dataDir: dir, registry }).load()
+  await assert.rejects(
+    () => service.enter({ machine: MACHINE, secret: {}, pool: fakePool('/root'), home: '/root' }),
+    (error) => error.code === 'WORKSPACE_CREATE_FAILED' && /重启一次 DSH/.test(error.message),
+  )
+  const leftovers = await fs.readdir(path.join(dir, 'workspaces')).catch(() => [])
+  assert.deepEqual(leftovers, [])
+})
+
+test('a registry mounted after apply is picked up on the next enter', async () => {
+  const dir = await tempDir()
+  let late
+  const service = await createWorkspaceService({ dataDir: dir, getRegistry: () => late }).load()
+  late = fakeRegistry()
+  const binding = await service.enter({ machine: MACHINE, secret: {}, pool: fakePool('/root'), home: '/root' })
+  assert.equal(binding.created, true)
+  assert.equal(late.created.length, 1)
+})
+
+test('a stale registry is replaced by the live one instead of failing', async () => {
+  const dir = await tempDir()
+  const live = fakeRegistry()
+  const stale = {
+    async create() {
+      throw new Error('workspace registry is not started yet')
+    },
+  }
+  let calls = 0
+  const service = await createWorkspaceService({
+    dataDir: dir,
+    getRegistry: () => (calls++ === 0 ? stale : live),
+  }).load()
+  const binding = await service.enter({ machine: MACHINE, secret: {}, pool: fakePool('/root'), home: '/root' })
+  assert.equal(binding.created, true)
+  assert.equal(live.created.length, 1)
+})

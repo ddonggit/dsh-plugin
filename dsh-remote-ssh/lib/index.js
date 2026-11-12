@@ -46,9 +46,16 @@ export async function apply(ctx, rawConfig = {}) {
   const pool = createPool({ dataDir, hostkey, logger })
 
   const registry = ctx.get('workspaceRegistry')
-  if (!registry) logger?.warn?.('[dsh-remote-ssh] workspaceRegistry 不可用，远程工作区无法创建')
+  if (!registry) logger?.warn?.('[dsh-remote-ssh] workspaceRegistry 暂时不可用，等待 DSH 补齐后再建远程工作区')
 
-  const workspaces = await createWorkspaceService({ dataDir, registry, logger }).load()
+  const workspaces = await createWorkspaceService({
+    dataDir,
+    registry,
+    // Resolve per call: the service can be mounted late or replaced when a
+    // plugin reloads, and a value captured once at apply time goes stale.
+    getRegistry: () => ctx.get('workspaceRegistry'),
+    logger,
+  }).load()
 
   const routes = registerRoutes(ctx, { dataDir, store, secrets, passwords, pool, workspaces, hostkey, audit, config })
   const tools = registerTools(ctx, { workspaces, store, secrets, pool, audit, config })

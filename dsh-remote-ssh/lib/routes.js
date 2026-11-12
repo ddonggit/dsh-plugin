@@ -118,6 +118,9 @@ function statusFor(error) {
       return 500
     case 'SSH_CLOSED':
       return 409
+    case 'WORKSPACE_UNAVAILABLE':
+    case 'WORKSPACE_CREATE_FAILED':
+      return 503
     default:
       return 502
   }
@@ -155,6 +158,8 @@ const USER_CODES = new Set([
   'CONNECT_TIMEOUT',
   'DNS_FAILED',
   'SSH_FAILED',
+  'WORKSPACE_UNAVAILABLE',
+  'WORKSPACE_CREATE_FAILED',
 ])
 
 function sendError(res, error) {
