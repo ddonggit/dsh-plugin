@@ -51,9 +51,12 @@ function setup({ exec, secret = { password: 'p' }, machine = MACHINE, answer = '
     audit: { record: (entry) => audits.push(entry), commandHash: () => 'command-hash' },
     config,
   })
+  // One live agent per session: the real runtime keeps the same object for
+  // every tool call of a conversation, which is what session trust keys on.
+  const agent = { session: { id: 's1', header: { cwd: BINDING.localDir } } }
   const call = (args) => registered[0].definition.execute(args, {
     name: 'remote_exec',
-    agent: { session: { header: { cwd: BINDING.localDir } } },
+    agent,
     signal: new AbortController().signal,
   })
   return { tools, registered, guards, audits, call }
@@ -124,23 +127,23 @@ test('destructive commands need the user to say yes', async () => {
       return { stdout: '', stderr: '', code: 0, truncated: false, timedOut: false }
     },
   })
-  const value = await call({ command: 'rm -rf /var/www/old' })
+  const value = await call({ command: 'rm -rf /etc' })
   assert.match(value.text, /没有确认/)
   assert.equal(executed, false)
 
   const allowed = setup({ answer: '执行' })
-  await allowed.call({ command: 'rm -rf /var/www/old' })
+  await allowed.call({ command: 'rm -rf /etc' })
   assert.equal(allowed.audits[0].confirmed, true)
 })
 
 test('confirm: true runs without asking, and requireConfirm: false disables the dialog', async () => {
   let asked = 0
   const ctxSetup = setup({ answer: () => (asked++, '不要执行') })
-  await ctxSetup.call({ command: 'rm -rf /x', confirm: true })
+  await ctxSetup.call({ command: 'rm -rf /etc', confirm: true })
   assert.equal(asked, 0)
 
   const off = setup({ answer: () => (asked++, '不要执行'), config: { requireConfirm: false } })
-  await off.call({ command: 'rm -rf /x' })
+  await off.call({ command: 'rm -rf /etc' })
   assert.equal(asked, 0)
 })
 
@@ -177,4 +180,21 @@ test('audit entries carry a command hash but never the command text', async () =
   await call({ command: 'echo secret-command' })
   assert.equal(audits[0].commandHash, 'command-hash')
   assert.equal(JSON.stringify(audits[0]).includes('secret-command'), false)
+})
+
+test('machine trust silences later risky commands', async () => {
+  let asked = 0
+  const { call, audits } = setup({ answer: () => (asked++, '执行，这台机器 30 分钟内不再问') })
+  await call({ command: 'rm -rf /etc' })
+  await call({ command: 'rm -rf /var' })
+  assert.equal(asked, 1)
+  assert.equal(audits[1].trusted, true)
+})
+
+test('session trust silences later risky commands in the same session', async () => {
+  let asked = 0
+  const { call } = setup({ answer: () => (asked++, '执行，本次会话不再问') })
+  await call({ command: 'rm -rf /etc' })
+  await call({ command: 'shutdown -h now' })
+  assert.equal(asked, 1)
 })

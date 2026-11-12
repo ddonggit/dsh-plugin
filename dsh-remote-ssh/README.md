@@ -24,7 +24,8 @@
 ## 边界和安全
 
 - 远程工作区里，本机的 `bash` / `read` / `write` / `edit` 等工具会被拒绝，模型只能用 `remote_exec`，避免把命令跑到 DSH 所在的电脑上。
-- 删除、重启、覆盖这类破坏性命令，默认会先在对话里问一次（`requireConfirm`）。
+- 只有真正不可逆的命令会先问一次（`requireConfirm`）：`rm` 系统目录/整块数据、`mkfs`、`dd` 写盘、关机重启、断掉 SSH/网络、清空文件、覆盖登录/启动关键文件（passwd、shadow、fstab、`/etc/ssh`、`/boot`）、`chmod -R 777 /`、`git reset --hard`。装软件、重启服务、清 `/tmp` 或构建目录、改脚本正文都不会问。
+- 确认卡除了「不要执行 / 执行」，还有「执行，这台机器 30 分钟内不再问」和「执行，本次会话不再问」。授权只存在内存里，DSH 重启即失效，期间命令仍写审计并标 `trusted`。
 - 第一次连一台服务器会记住主机指纹；指纹变了会停下来让你确认。
 - 密码默认只在内存；只有主动勾选「记住密码」才会用 AES-256-GCM 加密保存。主密钥与密文都在本机数据目录，无法抵御整台主机已被 root 控制的场景。
 - 审计日志（`audit.jsonl`）只记动作、服务器、结果、耗时和命令哈希，不记命令原文或密码。
@@ -50,7 +51,8 @@ $DSH_HOME/dsh-remote-ssh/
 `cordis.patch.yml` 里两个值：
 
 - `localToolNames`：远程工作区里要拦掉的本机工具名；
-- `requireConfirm`：破坏性命令是否先问用户，默认 `true`。
+- `requireConfirm`：破坏性命令是否先问用户，默认 `true`；
+- `confirmTrustMinutes`：选「这台机器 N 分钟内不再问」时的窗口长度，默认 `30`。
 
 ## 安装 / 卸载
 

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, localToolNames } from './config.js'
 import { assessCommand, confirmRiskyCommand } from './confirm.js'
+import { createTrustStore } from './trust.js'
 import { userError } from './errors.js'
 import { shellQuote } from './ssh.js'
 
@@ -51,6 +52,9 @@ function clampTimeout(value) {
 
 export function registerTools(ctx, { workspaces, store, secrets, pool, audit, config }) {
   const disposers = []
+  const requestedMinutes = Number(config?.confirmTrustMinutes)
+  const trustMinutes = Number.isFinite(requestedMinutes) && requestedMinutes > 0 ? requestedMinutes : 30
+  const trust = createTrustStore({ minutes: trustMinutes })
 
   disposers.push(
     ctx.tools.register(
@@ -81,17 +85,19 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
           if (command.length > 32_000) throw userError('COMMAND_TOO_LONG', '命令太长了，拆成几条。')
 
           const risk = assessCommand(command)
+          const trusted = risk.risky && config.requireConfirm !== false && trust.covers(machine.id, exec.agent)
           let confirmed = false
           if (risk.risky && config.requireConfirm !== false) {
             if (args?.confirm === true) {
               confirmed = true
-            } else {
+            } else if (!trusted) {
               const decision = await confirmRiskyCommand({
                 ctx,
                 agent: exec.agent,
                 command,
                 reason: risk.reason,
                 signal: exec.signal,
+                trustMinutes,
               })
               if (decision.status === 'no') {
                 return { text: '用户没有确认这条命令，没有执行。换一种不破坏的做法，或者先问清楚。' }
@@ -99,6 +105,8 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
               if (decision.status === 'unavailable') {
                 return { text: '没能向用户确认这条命令，所以没有执行。先用一句话问用户要不要做，得到明确同意后再调用，并带上 confirm: true。' }
               }
+              if (decision.trust === 'machine') trust.trustMachine(machine.id)
+              if (decision.trust === 'session') trust.trustSession(exec.agent)
               confirmed = true
             }
           }
@@ -147,6 +155,7 @@ export function registerTools(ctx, { workspaces, store, secrets, pool, audit, co
             timedOut: result.timedOut,
             risky: risk.risky,
             confirmed,
+            trusted,
             commandHash: audit.commandHash?.(command),
           })
 
