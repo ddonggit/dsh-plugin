@@ -52,465 +52,467 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
+/* 类名与 CSS 变量统一用 dsh-restart- 前缀：宿主把所有插件样式注入同一个文档，
+   通用前缀（曾用 dshr-）会被其它插件的同层规则覆盖，导致弹窗层级和深色配色失效。 */
 /* 暖灰底色 + 单一青黛强调色。浅色与暗色各自成对，避免冷蓝灰。 */
-      .dshr-root,
-      .dshr-mask {
-        --dshr-card: #fbf9f4;
-        --dshr-soft: #f3efe6;
-        --dshr-sunk: #ebe5d9;
-        --dshr-line: #e3dbcc;
-        --dshr-line-strong: #d4c8b4;
-        --dshr-text: #2b2620;
-        --dshr-sub: #60584b;
-        --dshr-mute: #776e60;
-        --dshr-accent: #4c4665;
-        --dshr-accent-hover: #3e3955;
-        --dshr-on-accent: #fbf9f4;
-        --dshr-ok: #2c7349;
-        --dshr-err: #9c3b45;
-        --dshr-warn: #7d5b1f;
-        --dshr-radius: 12px;
-        --dshr-radius-sm: 8px;
-        --dshr-fs-title: 20px;
-        --dshr-fs-body: 14px;
-        --dshr-fs-small: 13px;
-        --dshr-fs-meta: 12px;
-        --dshr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      .dsh-restart-root,
+      .dsh-restart-mask {
+        --dsh-restart-card: #fbf9f4;
+        --dsh-restart-soft: #f3efe6;
+        --dsh-restart-sunk: #ebe5d9;
+        --dsh-restart-line: #e3dbcc;
+        --dsh-restart-line-strong: #d4c8b4;
+        --dsh-restart-text: #2b2620;
+        --dsh-restart-sub: #60584b;
+        --dsh-restart-mute: #776e60;
+        --dsh-restart-accent: #4c4665;
+        --dsh-restart-accent-hover: #3e3955;
+        --dsh-restart-on-accent: #fbf9f4;
+        --dsh-restart-ok: #2c7349;
+        --dsh-restart-err: #9c3b45;
+        --dsh-restart-warn: #7d5b1f;
+        --dsh-restart-radius: 12px;
+        --dsh-restart-radius-sm: 8px;
+        --dsh-restart-fs-title: 20px;
+        --dsh-restart-fs-body: 14px;
+        --dsh-restart-fs-small: 13px;
+        --dsh-restart-fs-meta: 12px;
+        --dsh-restart-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       }
-      body[data-ds-dark-theme] .dshr-root,
-      body[data-ds-dark-theme] .dshr-mask {
-        --dshr-card: #211f1c;
-        --dshr-soft: #2b2823;
-        --dshr-sunk: #181613;
-        --dshr-line: #3b362d;
-        --dshr-line-strong: #4d463a;
-        --dshr-text: #f1ece3;
-        --dshr-sub: #c3baab;
-        --dshr-mute: #9c9384;
-        --dshr-accent: #cfc6e6;
-        --dshr-accent-hover: #ddd6ef;
-        --dshr-on-accent: #241f2b;
-        --dshr-ok: #82c99f;
-        --dshr-err: #e4949b;
-        --dshr-warn: #d8b673;
+      body[data-ds-dark-theme] .dsh-restart-root,
+      body[data-ds-dark-theme] .dsh-restart-mask {
+        --dsh-restart-card: #211f1c;
+        --dsh-restart-soft: #2b2823;
+        --dsh-restart-sunk: #181613;
+        --dsh-restart-line: #3b362d;
+        --dsh-restart-line-strong: #4d463a;
+        --dsh-restart-text: #f1ece3;
+        --dsh-restart-sub: #c3baab;
+        --dsh-restart-mute: #9c9384;
+        --dsh-restart-accent: #cfc6e6;
+        --dsh-restart-accent-hover: #ddd6ef;
+        --dsh-restart-on-accent: #241f2b;
+        --dsh-restart-ok: #82c99f;
+        --dsh-restart-err: #e4949b;
+        --dsh-restart-warn: #d8b673;
       }
 
-      .dshr-root {
+      .dsh-restart-root {
         display: flex;
         flex-direction: column;
         gap: 20px;
         max-width: 920px;
         padding: 4px 0 48px;
-        color: var(--dshr-text);
-        font-size: var(--dshr-fs-body);
+        color: var(--dsh-restart-text);
+        font-size: var(--dsh-restart-fs-body);
         line-height: 1.6;
       }
-      .dshr-root *,
-      .dshr-mask *,
-      .dshr-root *::before,
-      .dshr-root *::after {
+      .dsh-restart-root *,
+      .dsh-restart-mask *,
+      .dsh-restart-root *::before,
+      .dsh-restart-root *::after {
         box-sizing: border-box;
       }
 
-      .dshr-head h1 {
+      .dsh-restart-head h1 {
         margin: 0;
-        font-size: var(--dshr-fs-title);
+        font-size: var(--dsh-restart-fs-title);
         font-weight: 600;
         line-height: 1.3;
         letter-spacing: -0.01em;
       }
-      .dshr-head p {
+      .dsh-restart-head p {
         margin: 6px 0 0;
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
 
-      .dshr-card {
-        border: 1px solid var(--dshr-line);
-        border-radius: var(--dshr-radius);
-        background: var(--dshr-card);
+      .dsh-restart-card {
+        border: 1px solid var(--dsh-restart-line);
+        border-radius: var(--dsh-restart-radius);
+        background: var(--dsh-restart-card);
       }
 
       /* 顶部状态 */
-      .dshr-status {
+      .dsh-restart-status {
         display: flex;
         align-items: center;
         gap: 16px;
         flex-wrap: wrap;
         padding: 20px;
       }
-      .dshr-statusLead {
+      .dsh-restart-statusLead {
         display: flex;
         align-items: flex-start;
         gap: 12px;
         flex: 1 1 260px;
         min-width: 0;
       }
-      .dshr-beacon {
+      .dsh-restart-beacon {
         width: 10px;
         height: 10px;
         margin-top: 7px;
         border-radius: 50%;
         flex: 0 0 auto;
-        background: var(--dshr-ok);
+        background: var(--dsh-restart-ok);
       }
-      .dshr-beacon[data-tone="busy"] { background: var(--dshr-accent); }
-      .dshr-beacon[data-tone="warn"] { background: var(--dshr-warn); }
-      .dshr-beacon[data-tone="down"] { background: var(--dshr-err); }
-      .dshr-statusTitle {
-        font-size: var(--dshr-fs-title);
+      .dsh-restart-beacon[data-tone="busy"] { background: var(--dsh-restart-accent); }
+      .dsh-restart-beacon[data-tone="warn"] { background: var(--dsh-restart-warn); }
+      .dsh-restart-beacon[data-tone="down"] { background: var(--dsh-restart-err); }
+      .dsh-restart-statusTitle {
+        font-size: var(--dsh-restart-fs-title);
         font-weight: 600;
         line-height: 1.3;
         letter-spacing: -0.01em;
       }
-      .dshr-statusMeta {
+      .dsh-restart-statusMeta {
         margin-top: 2px;
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-statusActions { flex: 0 0 auto; }
+      .dsh-restart-statusActions { flex: 0 0 auto; }
 
       /* 按钮：全页仅一种强调色，危险操作不铺红色 */
-      .dshr-btn {
+      .dsh-restart-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
         height: 36px;
         padding: 0 14px;
-        border: 1px solid var(--dshr-line-strong);
-        border-radius: var(--dshr-radius-sm);
-        background: var(--dshr-card);
-        color: var(--dshr-text);
+        border: 1px solid var(--dsh-restart-line-strong);
+        border-radius: var(--dsh-restart-radius-sm);
+        background: var(--dsh-restart-card);
+        color: var(--dsh-restart-text);
         font: inherit;
-        font-size: var(--dshr-fs-small);
+        font-size: var(--dsh-restart-fs-small);
         font-weight: 500;
         white-space: nowrap;
         cursor: pointer;
         transition: background-color .15s ease, border-color .15s ease;
       }
-      .dshr-btn:hover { background: var(--dshr-soft); }
-      .dshr-btn:active { background: var(--dshr-sunk); }
-      .dshr-btn:focus-visible { outline: 2px solid var(--dshr-accent); outline-offset: 2px; }
-      .dshr-btn:disabled { opacity: .5; cursor: not-allowed; }
-      .dshr-btn:disabled:hover { background: var(--dshr-card); }
-      .dshr-btnPrimary {
+      .dsh-restart-btn:hover { background: var(--dsh-restart-soft); }
+      .dsh-restart-btn:active { background: var(--dsh-restart-sunk); }
+      .dsh-restart-btn:focus-visible { outline: 2px solid var(--dsh-restart-accent); outline-offset: 2px; }
+      .dsh-restart-btn:disabled { opacity: .5; cursor: not-allowed; }
+      .dsh-restart-btn:disabled:hover { background: var(--dsh-restart-card); }
+      .dsh-restart-btnPrimary {
         border-color: transparent;
-        background: var(--dshr-accent);
-        color: var(--dshr-on-accent);
+        background: var(--dsh-restart-accent);
+        color: var(--dsh-restart-on-accent);
       }
-      .dshr-btnPrimary:hover { background: var(--dshr-accent-hover); }
-      .dshr-btnPrimary:active { background: var(--dshr-accent-hover); }
-      .dshr-btnPrimary:disabled,
-      .dshr-btnPrimary:disabled:hover {
+      .dsh-restart-btnPrimary:hover { background: var(--dsh-restart-accent-hover); }
+      .dsh-restart-btnPrimary:active { background: var(--dsh-restart-accent-hover); }
+      .dsh-restart-btnPrimary:disabled,
+      .dsh-restart-btnPrimary:disabled:hover {
         opacity: 1;
-        border-color: var(--dshr-line);
-        background: var(--dshr-sunk);
-        color: var(--dshr-mute);
+        border-color: var(--dsh-restart-line);
+        background: var(--dsh-restart-sunk);
+        color: var(--dsh-restart-mute);
       }
-      .dshr-btnGhost {
+      .dsh-restart-btnGhost {
         border-color: transparent;
         background: transparent;
-        color: var(--dshr-sub);
+        color: var(--dsh-restart-sub);
       }
-      .dshr-btnGhost:hover { background: var(--dshr-soft); color: var(--dshr-text); }
-      .dshr-btnGhost:disabled:hover { background: transparent; }
-      .dshr-btnSm {
+      .dsh-restart-btnGhost:hover { background: var(--dsh-restart-soft); color: var(--dsh-restart-text); }
+      .dsh-restart-btnGhost:disabled:hover { background: transparent; }
+      .dsh-restart-btnSm {
         height: 30px;
         padding: 0 10px;
-        font-size: var(--dshr-fs-meta);
+        font-size: var(--dsh-restart-fs-meta);
       }
 
       /* 提示条：中性底 + 细边，不铺大面积红/橙 */
-      .dshr-callout {
+      .dsh-restart-callout {
         display: flex;
         align-items: flex-start;
         gap: 10px;
         padding: 12px 14px;
-        border: 1px solid var(--dshr-line);
-        border-left: 3px solid var(--dshr-line-strong);
-        border-radius: var(--dshr-radius-sm);
-        background: var(--dshr-soft);
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        border: 1px solid var(--dsh-restart-line);
+        border-left: 3px solid var(--dsh-restart-line-strong);
+        border-radius: var(--dsh-restart-radius-sm);
+        background: var(--dsh-restart-soft);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-callout[data-tone="err"] { border-left-color: var(--dshr-err); }
-      .dshr-callout[data-tone="warn"] { border-left-color: var(--dshr-warn); }
-      .dshr-callout[data-tone="busy"] { border-left-color: var(--dshr-accent); }
-      .dshr-calloutTitle {
-        color: var(--dshr-text);
+      .dsh-restart-callout[data-tone="err"] { border-left-color: var(--dsh-restart-err); }
+      .dsh-restart-callout[data-tone="warn"] { border-left-color: var(--dsh-restart-warn); }
+      .dsh-restart-callout[data-tone="busy"] { border-left-color: var(--dsh-restart-accent); }
+      .dsh-restart-calloutTitle {
+        color: var(--dsh-restart-text);
         font-weight: 600;
       }
-      .dshr-calloutBody { flex: 1; min-width: 0; }
-      .dshr-calloutHint { margin-top: 2px; }
-      .dshr-calloutActions {
+      .dsh-restart-calloutBody { flex: 1; min-width: 0; }
+      .dsh-restart-calloutHint { margin-top: 2px; }
+      .dsh-restart-calloutActions {
         display: flex;
         gap: 8px;
         flex: 0 0 auto;
         align-self: center;
       }
-      .dshr-callout .dshr-icon { color: var(--dshr-err); }
-      .dshr-callout[data-tone="warn"] .dshr-icon { color: var(--dshr-warn); }
-      .dshr-callout[data-tone="busy"] .dshr-icon { color: var(--dshr-accent); }
+      .dsh-restart-callout .dsh-restart-icon { color: var(--dsh-restart-err); }
+      .dsh-restart-callout[data-tone="warn"] .dsh-restart-icon { color: var(--dsh-restart-warn); }
+      .dsh-restart-callout[data-tone="busy"] .dsh-restart-icon { color: var(--dsh-restart-accent); }
 
       /* 重启结果 / 进行中 */
-      .dshr-run { padding: 16px 18px; }
-      .dshr-runHead {
+      .dsh-restart-run { padding: 16px 18px; }
+      .dsh-restart-runHead {
         display: flex;
         align-items: flex-start;
         gap: 10px;
       }
-      .dshr-runIcon {
+      .dsh-restart-runIcon {
         display: inline-flex;
         margin-top: 2px;
-        color: var(--dshr-ok);
+        color: var(--dsh-restart-ok);
       }
-      .dshr-runIcon[data-tone="busy"] { color: var(--dshr-accent); }
-      .dshr-runIcon[data-tone="err"] { color: var(--dshr-err); }
-      .dshr-runIcon[data-tone="warn"] { color: var(--dshr-warn); }
-      .dshr-runText { min-width: 0; }
-      .dshr-runTitle {
-        font-size: var(--dshr-fs-body);
+      .dsh-restart-runIcon[data-tone="busy"] { color: var(--dsh-restart-accent); }
+      .dsh-restart-runIcon[data-tone="err"] { color: var(--dsh-restart-err); }
+      .dsh-restart-runIcon[data-tone="warn"] { color: var(--dsh-restart-warn); }
+      .dsh-restart-runText { min-width: 0; }
+      .dsh-restart-runTitle {
+        font-size: var(--dsh-restart-fs-body);
         font-weight: 600;
         line-height: 1.5;
       }
-      .dshr-runMeta {
+      .dsh-restart-runMeta {
         margin-top: 2px;
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-runActions { margin-left: auto; flex: 0 0 auto; }
-      .dshr-runBody {
+      .dsh-restart-runActions { margin-left: auto; flex: 0 0 auto; }
+      .dsh-restart-runBody {
         display: flex;
         flex-direction: column;
         gap: 12px;
         margin-top: 12px;
       }
-      .dshr-runBody > p { margin: 0; }
-      .dshr-runBody .dshr-hint { color: var(--dshr-sub); font-size: var(--dshr-fs-small); }
-      .dshr-runBody .dshr-note { color: var(--dshr-sub); font-size: var(--dshr-fs-small); }
+      .dsh-restart-runBody > p { margin: 0; }
+      .dsh-restart-runBody .dsh-restart-hint { color: var(--dsh-restart-sub); font-size: var(--dsh-restart-fs-small); }
+      .dsh-restart-runBody .dsh-restart-note { color: var(--dsh-restart-sub); font-size: var(--dsh-restart-fs-small); }
 
       /* 进度：一条连续的细线，不做嵌套卡片 */
-      .dshr-steps {
+      .dsh-restart-steps {
         display: flex;
         margin: 12px 0 0;
         padding: 0;
         list-style: none;
       }
-      .dshr-step {
+      .dsh-restart-step {
         flex: 1 1 0;
         min-width: 0;
         padding: 10px 10px 0 0;
-        border-top: 2px solid var(--dshr-line);
+        border-top: 2px solid var(--dsh-restart-line);
       }
-      .dshr-step:last-child { padding-right: 0; }
-      .dshr-step[data-state="done"] { border-color: var(--dshr-ok); }
-      .dshr-step[data-state="active"] { border-color: var(--dshr-accent); }
-      .dshr-step[data-state="failed"] { border-color: var(--dshr-err); }
-      .dshr-stepTop {
+      .dsh-restart-step:last-child { padding-right: 0; }
+      .dsh-restart-step[data-state="done"] { border-color: var(--dsh-restart-ok); }
+      .dsh-restart-step[data-state="active"] { border-color: var(--dsh-restart-accent); }
+      .dsh-restart-step[data-state="failed"] { border-color: var(--dsh-restart-err); }
+      .dsh-restart-stepTop {
         display: flex;
         align-items: center;
         gap: 6px;
-        color: var(--dshr-mute);
-        font-size: var(--dshr-fs-meta);
+        color: var(--dsh-restart-mute);
+        font-size: var(--dsh-restart-fs-meta);
       }
-      .dshr-step[data-state="done"] .dshr-stepTop { color: var(--dshr-sub); }
-      .dshr-step[data-state="active"] .dshr-stepTop { color: var(--dshr-text); }
-      .dshr-step[data-state="failed"] .dshr-stepTop { color: var(--dshr-err); }
-      .dshr-stepLabel {
+      .dsh-restart-step[data-state="done"] .dsh-restart-stepTop { color: var(--dsh-restart-sub); }
+      .dsh-restart-step[data-state="active"] .dsh-restart-stepTop { color: var(--dsh-restart-text); }
+      .dsh-restart-step[data-state="failed"] .dsh-restart-stepTop { color: var(--dsh-restart-err); }
+      .dsh-restart-stepLabel {
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
       }
 
       /* 键值行 */
-      .dshr-rows {
+      .dsh-restart-rows {
         display: flex;
         flex-direction: column;
         margin: 0;
       }
-      .dshr-row {
+      .dsh-restart-row {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 16px;
         padding: 8px 0;
-        border-top: 1px solid var(--dshr-line);
+        border-top: 1px solid var(--dsh-restart-line);
       }
-      .dshr-row:first-child { border-top: 0; padding-top: 0; }
-      .dshr-row:last-child { padding-bottom: 0; }
-      .dshr-row dt {
+      .dsh-restart-row:first-child { border-top: 0; padding-top: 0; }
+      .dsh-restart-row:last-child { padding-bottom: 0; }
+      .dsh-restart-row dt {
         flex: 0 0 auto;
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-row dd {
+      .dsh-restart-row dd {
         margin: 0;
         min-width: 0;
         overflow: hidden;
         text-align: right;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: var(--dshr-fs-small);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-row dd.mono {
-        font-family: var(--dshr-mono);
-        font-size: var(--dshr-fs-meta);
+      .dsh-restart-row dd.dsh-restart-mono {
+        font-family: var(--dsh-restart-mono);
+        font-size: var(--dsh-restart-fs-meta);
       }
 
       /* 面板 */
-      .dshr-cols {
+      .dsh-restart-cols {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         gap: 16px;
         align-items: start;
       }
-      .dshr-panel {
+      .dsh-restart-panel {
         display: flex;
         flex-direction: column;
         gap: 12px;
         padding: 16px 18px;
       }
-      .dshr-panelHead {
+      .dsh-restart-panelHead {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 12px;
       }
-      .dshr-panelHead h2 {
+      .dsh-restart-panelHead h2 {
         margin: 0;
-        font-size: var(--dshr-fs-body);
+        font-size: var(--dsh-restart-fs-body);
         font-weight: 600;
       }
-      .dshr-panelHead span {
-        color: var(--dshr-mute);
-        font-size: var(--dshr-fs-meta);
+      .dsh-restart-panelHead span {
+        color: var(--dsh-restart-mute);
+        font-size: var(--dsh-restart-fs-meta);
       }
 
       /* 历史 */
-      .dshr-history {
+      .dsh-restart-history {
         display: flex;
         flex-direction: column;
         margin: 0;
         padding: 0;
         list-style: none;
       }
-      .dshr-hrow {
+      .dsh-restart-hrow {
         display: flex;
         align-items: center;
         gap: 10px;
         padding: 9px 0;
-        border-top: 1px solid var(--dshr-line);
-        font-size: var(--dshr-fs-small);
+        border-top: 1px solid var(--dsh-restart-line);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-hrow:first-child { border-top: 0; padding-top: 0; }
-      .dshr-hrow:last-child { padding-bottom: 0; }
-      .dshr-hwhen {
-        color: var(--dshr-sub);
+      .dsh-restart-hrow:first-child { border-top: 0; padding-top: 0; }
+      .dsh-restart-hrow:last-child { padding-bottom: 0; }
+      .dsh-restart-hwhen {
+        color: var(--dsh-restart-sub);
         white-space: nowrap;
       }
-      .dshr-hms {
+      .dsh-restart-hms {
         margin-left: auto;
-        color: var(--dshr-mute);
-        font-family: var(--dshr-mono);
-        font-size: var(--dshr-fs-meta);
+        color: var(--dsh-restart-mute);
+        font-family: var(--dsh-restart-mono);
+        font-size: var(--dsh-restart-fs-meta);
         white-space: nowrap;
       }
-      .dshr-empty {
+      .dsh-restart-empty {
         margin: 0;
-        color: var(--dshr-mute);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-mute);
+        font-size: var(--dsh-restart-fs-small);
       }
 
-      .dshr-tag {
+      .dsh-restart-tag {
         display: inline-flex;
         align-items: center;
         height: 22px;
         padding: 0 8px;
         border-radius: 6px;
-        background: var(--dshr-soft);
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-meta);
+        background: var(--dsh-restart-soft);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-meta);
         font-weight: 500;
         white-space: nowrap;
       }
-      .dshr-tag[data-tone="ok"] {
-        background: color-mix(in srgb, var(--dshr-ok) 12%, var(--dshr-soft));
-        color: var(--dshr-ok);
+      .dsh-restart-tag[data-tone="ok"] {
+        background: color-mix(in srgb, var(--dsh-restart-ok) 12%, var(--dsh-restart-soft));
+        color: var(--dsh-restart-ok);
       }
-      .dshr-tag[data-tone="warn"] {
-        background: color-mix(in srgb, var(--dshr-warn) 12%, var(--dshr-soft));
-        color: var(--dshr-warn);
+      .dsh-restart-tag[data-tone="warn"] {
+        background: color-mix(in srgb, var(--dsh-restart-warn) 12%, var(--dsh-restart-soft));
+        color: var(--dsh-restart-warn);
       }
-      .dshr-tag[data-tone="err"] {
-        background: color-mix(in srgb, var(--dshr-err) 12%, var(--dshr-soft));
-        color: var(--dshr-err);
+      .dsh-restart-tag[data-tone="err"] {
+        background: color-mix(in srgb, var(--dsh-restart-err) 12%, var(--dsh-restart-soft));
+        color: var(--dsh-restart-err);
       }
 
       /* 详情、代码、日志 */
-      .dshr-details { margin-top: 2px; }
-      .dshr-details > summary {
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+      .dsh-restart-details { margin-top: 2px; }
+      .dsh-restart-details > summary {
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
         cursor: pointer;
         list-style-position: inside;
       }
-      .dshr-details > summary:hover { color: var(--dshr-text); }
-      .dshr-details[open] > summary { margin-bottom: 8px; }
-      .dshr-details .dshr-rows { margin-top: 0; }
-      .dshr-log {
+      .dsh-restart-details > summary:hover { color: var(--dsh-restart-text); }
+      .dsh-restart-details[open] > summary { margin-bottom: 8px; }
+      .dsh-restart-details .dsh-restart-rows { margin-top: 0; }
+      .dsh-restart-log {
         margin: 8px 0 0;
         padding: 10px 12px;
         max-height: 200px;
         overflow: auto;
-        border-radius: var(--dshr-radius-sm);
-        background: var(--dshr-sunk);
-        color: var(--dshr-sub);
-        font-family: var(--dshr-mono);
-        font-size: var(--dshr-fs-meta);
+        border-radius: var(--dsh-restart-radius-sm);
+        background: var(--dsh-restart-sunk);
+        color: var(--dsh-restart-sub);
+        font-family: var(--dsh-restart-mono);
+        font-size: var(--dsh-restart-fs-meta);
         line-height: 1.55;
         white-space: pre-wrap;
         word-break: break-word;
       }
-      .dshr-cmd {
+      .dsh-restart-cmd {
         display: flex;
         align-items: center;
         gap: 8px;
         margin-top: 10px;
       }
-      .dshr-cmd code {
+      .dsh-restart-cmd code {
         flex: 1;
         min-width: 0;
         padding: 8px 10px;
-        border-radius: var(--dshr-radius-sm);
-        background: var(--dshr-sunk);
-        font-family: var(--dshr-mono);
-        font-size: var(--dshr-fs-meta);
+        border-radius: var(--dsh-restart-radius-sm);
+        background: var(--dsh-restart-sunk);
+        font-family: var(--dsh-restart-mono);
+        font-size: var(--dsh-restart-fs-meta);
         line-height: 1.5;
         white-space: normal;
         word-break: break-all;
       }
-      .dshr-more {
-        border-top: 1px solid var(--dshr-line);
+      .dsh-restart-more {
+        border-top: 1px solid var(--dsh-restart-line);
         padding-top: 10px;
       }
 
-      .dshr-spin {
+      .dsh-restart-spin {
         width: 12px;
         height: 12px;
         border-radius: 50%;
-        border: 2px solid color-mix(in srgb, var(--dshr-accent) 24%, transparent);
-        border-top-color: var(--dshr-accent);
-        animation: dshr-rotate .8s linear infinite;
+        border: 2px solid color-mix(in srgb, var(--dsh-restart-accent) 24%, transparent);
+        border-top-color: var(--dsh-restart-accent);
+        animation: dsh-restart-rotate .8s linear infinite;
         flex: 0 0 auto;
       }
-      @keyframes dshr-rotate { to { transform: rotate(360deg) } }
+      @keyframes dsh-restart-rotate { to { transform: rotate(360deg) } }
       @media (prefers-reduced-motion: reduce) {
-        .dshr-spin, .dshr-beacon { animation: none !important; }
+        .dsh-restart-spin, .dsh-restart-beacon { animation: none !important; }
       }
 
-      /* 弹窗：全页唯一使用阴影的浮层 */
-      .dshr-mask {
+      /* 弹窗：全页唯一使用阴影的浮层；z-index 必须高于宿主设置弹层（1000） */
+      .dsh-restart-mask {
         position: fixed;
         inset: 0;
         z-index: 3000;
@@ -519,66 +521,66 @@ window.__ModuleLoader__.load({
         justify-content: center;
         padding: 20px;
         background: color-mix(in srgb, #2b2620 48%, transparent);
-        animation: dshr-fade .12s ease-out;
-        font-size: var(--dshr-fs-body);
+        animation: dsh-restart-fade .12s ease-out;
+        font-size: var(--dsh-restart-fs-body);
         line-height: 1.6;
-        color: var(--dshr-text);
+        color: var(--dsh-restart-text);
       }
-      @keyframes dshr-fade { from { opacity: 0 } to { opacity: 1 } }
-      .dshr-modal {
+      @keyframes dsh-restart-fade { from { opacity: 0 } to { opacity: 1 } }
+      .dsh-restart-modal {
         width: min(420px, calc(100vw - 32px));
         display: flex;
         flex-direction: column;
         gap: 14px;
         padding: 20px;
-        border: 1px solid var(--dshr-line);
+        border: 1px solid var(--dsh-restart-line);
         border-radius: 16px;
-        background: var(--dshr-card);
+        background: var(--dsh-restart-card);
         box-shadow: 0 18px 50px color-mix(in srgb, #2b2620 28%, transparent);
-        color: var(--dshr-text);
+        color: var(--dsh-restart-text);
       }
-      .dshr-modal h2 {
+      .dsh-restart-modal h2 {
         margin: 0;
-        font-size: var(--dshr-fs-title);
+        font-size: var(--dsh-restart-fs-title);
         font-weight: 600;
         line-height: 1.3;
         letter-spacing: -0.01em;
       }
-      .dshr-modal p {
+      .dsh-restart-modal p {
         margin: 0;
-        color: var(--dshr-sub);
-        font-size: var(--dshr-fs-small);
+        color: var(--dsh-restart-sub);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-modalList {
+      .dsh-restart-modalList {
         display: flex;
         flex-direction: column;
         margin: 0;
         padding: 0;
         list-style: none;
       }
-      .dshr-modalList li {
+      .dsh-restart-modalList li {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 12px;
         padding: 8px 0;
-        border-top: 1px solid var(--dshr-line);
-        font-size: var(--dshr-fs-small);
+        border-top: 1px solid var(--dsh-restart-line);
+        font-size: var(--dsh-restart-fs-small);
       }
-      .dshr-modalList li:first-child { border-top: 0; padding-top: 0; }
-      .dshr-modalList li:last-child { padding-bottom: 0; }
-      .dshr-modalList span { color: var(--dshr-sub); flex: 0 0 auto; }
-      .dshr-modalList b {
+      .dsh-restart-modalList li:first-child { border-top: 0; padding-top: 0; }
+      .dsh-restart-modalList li:last-child { padding-bottom: 0; }
+      .dsh-restart-modalList span { color: var(--dsh-restart-sub); flex: 0 0 auto; }
+      .dsh-restart-modalList b {
         min-width: 0;
         overflow: hidden;
         text-align: right;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-family: var(--dshr-mono);
-        font-size: var(--dshr-fs-meta);
+        font-family: var(--dsh-restart-mono);
+        font-size: var(--dsh-restart-fs-meta);
         font-weight: 500;
       }
-      .dshr-modalActions {
+      .dsh-restart-modalActions {
         display: flex;
         justify-content: flex-end;
         gap: 8px;
@@ -586,24 +588,24 @@ window.__ModuleLoader__.load({
       }
 
       @media (max-width: 760px) {
-        .dshr-root { gap: 16px; padding-bottom: 32px; }
-        .dshr-status { padding: 16px; }
-        .dshr-statusActions { width: 100%; }
-        .dshr-statusActions .dshr-btn { width: 100%; height: 40px; }
-        .dshr-run { padding: 14px 16px; }
-        .dshr-panel { padding: 14px 16px; }
-        .dshr-cols { grid-template-columns: minmax(0, 1fr); }
-        .dshr-callout { flex-wrap: wrap; }
-        .dshr-calloutActions { width: 100%; justify-content: flex-end; }
-        .dshr-btn { height: 38px; }
-        .dshr-btnSm { height: 30px; }
-        .dshr-hms { display: none; }
+        .dsh-restart-root { gap: 16px; padding-bottom: 32px; }
+        .dsh-restart-status { padding: 16px; }
+        .dsh-restart-statusActions { width: 100%; }
+        .dsh-restart-statusActions .dsh-restart-btn { width: 100%; height: 40px; }
+        .dsh-restart-run { padding: 14px 16px; }
+        .dsh-restart-panel { padding: 14px 16px; }
+        .dsh-restart-cols { grid-template-columns: minmax(0, 1fr); }
+        .dsh-restart-callout { flex-wrap: wrap; }
+        .dsh-restart-calloutActions { width: 100%; justify-content: flex-end; }
+        .dsh-restart-btn { height: 38px; }
+        .dsh-restart-btnSm { height: 30px; }
+        .dsh-restart-hms { display: none; }
       }
       @media (max-width: 560px) {
-        .dshr-steps { flex-wrap: wrap; }
-        .dshr-step { flex: 1 1 50%; padding-right: 12px; }
-        .dshr-step:nth-child(2n) { padding-right: 0; }
-        .dshr-step:nth-child(n + 3) { margin-top: 6px; }
+        .dsh-restart-steps { flex-wrap: wrap; }
+        .dsh-restart-step { flex: 1 1 50%; padding-right: 12px; }
+        .dsh-restart-step:nth-child(2n) { padding-right: 0; }
+        .dsh-restart-step:nth-child(n + 3) { margin-top: 6px; }
       }
     `
 
@@ -781,7 +783,7 @@ window.__ModuleLoader__.load({
     }
 
     function Spinner() {
-      return h('span', { className: 'dshr-spin', role: 'status', 'aria-label': '进行中' })
+      return h('span', { className: 'dsh-restart-spin', role: 'status', 'aria-label': '进行中' })
     }
 
 // ── 弹窗 ────────────────────────────────────────────────────────────
@@ -806,23 +808,23 @@ window.__ModuleLoader__.load({
       const address = addressLabel(Object.assign({}, sys, run))
       const body = h(
         'div',
-        { className: 'dshr-mask', onMouseDown: (e) => { if (e.target === e.currentTarget) props.onCancel() } },
+        { className: 'dsh-restart-mask', onMouseDown: (e) => { if (e.target === e.currentTarget) props.onCancel() } },
         h(
           'div',
-          { className: 'dshr-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dshr-confirm-title' },
-          h('h2', { id: 'dshr-confirm-title' }, '要重启服务吗？'),
+          { className: 'dsh-restart-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsh-restart-confirm-title' },
+          h('h2', { id: 'dsh-restart-confirm-title' }, '要重启服务吗？'),
           h('p', null, '正在生成的回复会被中断。页面会断开几秒，连上新服务后自动刷新。'),
           h(
             'ul',
-            { className: 'dshr-modalList' },
+            { className: 'dsh-restart-modalList' },
             h('li', null, h('span', null, '地址'), h('b', { title: address }, address)),
             h('li', null, h('span', null, '当前进程'), h('b', null, String(sys.pid || run.oldPid || '—'))),
           ),
           h(
             'div',
-            { className: 'dshr-modalActions' },
-            h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost', ref: cancelRef, onClick: props.onCancel }, '取消'),
-            h('button', { type: 'button', className: 'dshr-btn dshr-btnPrimary', onClick: props.onConfirm }, '重启'),
+            { className: 'dsh-restart-modalActions' },
+            h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost', ref: cancelRef, onClick: props.onCancel }, '取消'),
+            h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnPrimary', onClick: props.onConfirm }, '重启'),
           ),
         ),
       )
@@ -843,7 +845,7 @@ window.__ModuleLoader__.load({
       const steps = props.steps || []
       return h(
         'ol',
-        { className: 'dshr-steps', 'aria-label': '重启进度' },
+        { className: 'dsh-restart-steps', 'aria-label': '重启进度' },
         steps.map((step) => {
           const state = step.status === 'done' ? 'done' : step.status === 'active' ? 'active' : step.status === 'failed' ? 'failed' : 'pending'
           const marker =
@@ -858,19 +860,19 @@ window.__ModuleLoader__.load({
                         width: 12,
                         height: 12,
                         borderRadius: 999,
-                        border: '1.5px solid var(--dshr-line-strong)',
+                        border: '1.5px solid var(--dsh-restart-line-strong)',
                         display: 'inline-block',
                         flexShrink: 0,
                       },
                     })
           return h(
             'li',
-            { key: step.id, className: 'dshr-step', 'data-state': state },
+            { key: step.id, className: 'dsh-restart-step', 'data-state': state },
             h(
               'div',
-              { className: 'dshr-stepTop' },
+              { className: 'dsh-restart-stepTop' },
               marker,
-              h('span', { className: 'dshr-stepLabel' }, STEP_LABELS[step.id] || step.label || step.id),
+              h('span', { className: 'dsh-restart-stepLabel' }, STEP_LABELS[step.id] || step.label || step.id),
             ),
           )
         }),
@@ -1080,62 +1082,62 @@ window.__ModuleLoader__.load({
           const secondsLeft = reloadAt ? Math.max(0, Math.ceil((reloadAt - now) / 1000)) : 0
           return h(
             'section',
-            { className: 'dshr-card dshr-run', role: 'status' },
+            { className: 'dsh-restart-card dsh-restart-run', role: 'status' },
             h(
               'div',
-              { className: 'dshr-runHead' },
-              h('span', { className: 'dshr-runIcon', 'data-tone': 'ok' }, h(Icon, { name: 'check', size: 16 })),
-              h('div', { className: 'dshr-runText' }, h('div', { className: 'dshr-runTitle' }, '重启完成')),
+              { className: 'dsh-restart-runHead' },
+              h('span', { className: 'dsh-restart-runIcon', 'data-tone': 'ok' }, h(Icon, { name: 'check', size: 16 })),
+              h('div', { className: 'dsh-restart-runText' }, h('div', { className: 'dsh-restart-runTitle' }, '重启完成')),
               h(
                 'div',
-                { className: 'dshr-runActions' },
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost dshr-btnSm', onClick: () => setDismissed(lastDone.runId) }, '收起'),
+                { className: 'dsh-restart-runActions' },
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost dsh-restart-btnSm', onClick: () => setDismissed(lastDone.runId) }, '收起'),
               ),
             ),
             h(
               'div',
-              { className: 'dshr-runBody' },
+              { className: 'dsh-restart-runBody' },
               lastDone.degraded
                 ? h(
                     'div',
-                    { className: 'dshr-callout', 'data-tone': 'warn' },
+                    { className: 'dsh-restart-callout', 'data-tone': 'warn' },
                     h(Icon, { name: 'warn', size: 15 }),
-                    h('div', { className: 'dshr-calloutBody' }, h('div', { className: 'dshr-calloutTitle' }, '服务已恢复，但页面可能还是旧的。')),
+                    h('div', { className: 'dsh-restart-calloutBody' }, h('div', { className: 'dsh-restart-calloutTitle' }, '服务已恢复，但页面可能还是旧的。')),
                     h(
                       'div',
-                      { className: 'dshr-calloutActions' },
-                      h('button', { type: 'button', className: 'dshr-btn dshr-btnSm', onClick: () => window.location.reload() }, '刷新页面'),
+                      { className: 'dsh-restart-calloutActions' },
+                      h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnSm', onClick: () => window.location.reload() }, '刷新页面'),
                     ),
                   )
                 : null,
               reloadAt
                 ? h(
                     'div',
-                    { className: 'dshr-callout', 'data-tone': 'busy', role: 'status' },
+                    { className: 'dsh-restart-callout', 'data-tone': 'busy', role: 'status' },
                     h(Spinner),
                     h(
                       'div',
-                      { className: 'dshr-calloutBody' },
+                      { className: 'dsh-restart-calloutBody' },
                       h('div', null, secondsLeft > 0 ? '已连上新服务，' + secondsLeft + ' 秒后自动刷新页面。' : '已连上新服务，正在刷新页面…'),
                     ),
                     h(
                       'div',
-                      { className: 'dshr-calloutActions' },
-                      h('button', { type: 'button', className: 'dshr-btn dshr-btnPrimary dshr-btnSm', onClick: () => window.location.reload() }, '现在刷新'),
-                      h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost dshr-btnSm', onClick: () => setReloadAt(0) }, '暂不刷新'),
+                      { className: 'dsh-restart-calloutActions' },
+                      h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnPrimary dsh-restart-btnSm', onClick: () => window.location.reload() }, '现在刷新'),
+                      h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost dsh-restart-btnSm', onClick: () => setReloadAt(0) }, '暂不刷新'),
                     ),
                   )
                 : null,
               h(
                 'dl',
-                { className: 'dshr-rows' },
+                { className: 'dsh-restart-rows' },
                 row('新进程', lastDone.newPid ? String(lastDone.newPid) : '—', true),
                 row('监听端口', lastDone.port ? ':' + lastDone.port : '—', true),
                 row('用时', took > 0 ? fmtDuration(took) : '—'),
                 row('完成时间', fmtStamp(lastDone.finishedAt)),
                 lastDone.attempt > 1 ? row('尝试次数', lastDone.attempt + ' 次') : null,
               ),
-              lastDone.fallback ? h('p', { className: 'dshr-hint' }, lastDone.note || '服务已直接启动，没有交给 systemd 管理。') : null,
+              lastDone.fallback ? h('p', { className: 'dsh-restart-hint' }, lastDone.note || '服务已直接启动，没有交给 systemd 管理。') : null,
             ),
           )
         }
@@ -1144,41 +1146,41 @@ window.__ModuleLoader__.load({
           const diag = diagCommand({ unit: lastFailed.unit || (sys && sys.unit), manager: lastFailed.manager || (sys && sys.manager), dataDir: sys && sys.dataDir })
           return h(
             'section',
-            { className: 'dshr-card dshr-run', role: 'alert' },
+            { className: 'dsh-restart-card dsh-restart-run', role: 'alert' },
             h(
               'div',
-              { className: 'dshr-runHead' },
-              h('span', { className: 'dshr-runIcon', 'data-tone': 'err' }, h(Icon, { name: 'cross', size: 16 })),
-              h('div', { className: 'dshr-runText' }, h('div', { className: 'dshr-runTitle' }, '重启失败')),
+              { className: 'dsh-restart-runHead' },
+              h('span', { className: 'dsh-restart-runIcon', 'data-tone': 'err' }, h(Icon, { name: 'cross', size: 16 })),
+              h('div', { className: 'dsh-restart-runText' }, h('div', { className: 'dsh-restart-runTitle' }, '重启失败')),
               h(
                 'div',
-                { className: 'dshr-runActions' },
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost dshr-btnSm', onClick: () => setDismissed(lastFailed.runId) }, '收起'),
+                { className: 'dsh-restart-runActions' },
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost dsh-restart-btnSm', onClick: () => setDismissed(lastFailed.runId) }, '收起'),
               ),
             ),
             h(
               'div',
-              { className: 'dshr-runBody' },
-              h('p', { className: 'dshr-hint', style: { color: 'var(--dshr-text)' } }, err.message || '这次重启没有完成。'),
-              err.hint ? h('p', { className: 'dshr-hint' }, err.hint) : null,
+              { className: 'dsh-restart-runBody' },
+              h('p', { className: 'dsh-restart-hint', style: { color: 'var(--dsh-restart-text)' } }, err.message || '这次重启没有完成。'),
+              err.hint ? h('p', { className: 'dsh-restart-hint' }, err.hint) : null,
               h(
                 'div',
                 { style: { display: 'flex', gap: 8 } },
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnPrimary dshr-btnSm', onClick: () => setConfirmOpen(true) }, '重试'),
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnPrimary dsh-restart-btnSm', onClick: () => setConfirmOpen(true) }, '重试'),
               ),
               h(
                 'details',
-                { className: 'dshr-details' },
+                { className: 'dsh-restart-details' },
                 h('summary', null, '技术详情'),
-                err.code ? h('dl', { className: 'dshr-rows' }, row('错误码', err.code, true)) : null,
-                err.detail ? h('pre', { className: 'dshr-log' }, err.detail) : null,
+                err.code ? h('dl', { className: 'dsh-restart-rows' }, row('错误码', err.code, true)) : null,
+                err.detail ? h('pre', { className: 'dsh-restart-log' }, err.detail) : null,
                 h(
                   'div',
-                  { className: 'dshr-cmd' },
+                  { className: 'dsh-restart-cmd' },
                   h('code', null, diag),
-                  h('button', { type: 'button', className: 'dshr-btn dshr-btnSm', onClick: () => onCopy(diag, 'diag') }, copied === 'diag' ? '已复制' : '复制'),
+                  h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnSm', onClick: () => onCopy(diag, 'diag') }, copied === 'diag' ? '已复制' : '复制'),
                 ),
-                snap && snap.logTail ? h('pre', { className: 'dshr-log' }, snap.logTail) : null,
+                snap && snap.logTail ? h('pre', { className: 'dsh-restart-log' }, snap.logTail) : null,
               ),
             ),
           )
@@ -1190,24 +1192,24 @@ window.__ModuleLoader__.load({
           else if (elapsed >= 1000) metaParts.push('已用时 ' + fmtDuration(elapsed))
           return h(
             'section',
-            { className: 'dshr-card dshr-run', role: 'status' },
+            { className: 'dsh-restart-card dsh-restart-run', role: 'status' },
             h(
               'div',
-              { className: 'dshr-runHead' },
+              { className: 'dsh-restart-runHead' },
               h(Spinner),
               h(
                 'div',
-                { className: 'dshr-runText' },
-                h('div', { className: 'dshr-runTitle' }, liveTitle),
-                metaParts.length ? h('div', { className: 'dshr-runMeta' }, metaParts.join('，')) : null,
+                { className: 'dsh-restart-runText' },
+                h('div', { className: 'dsh-restart-runTitle' }, liveTitle),
+                metaParts.length ? h('div', { className: 'dsh-restart-runMeta' }, metaParts.join('，')) : null,
               ),
             ),
             h(
               'div',
-              { className: 'dshr-runBody' },
+              { className: 'dsh-restart-runBody' },
               active && run.steps && run.steps.length
                 ? h(StepList, { steps: run.steps })
-                : h('p', { className: 'dshr-hint' }, '请求已发出，正在等待服务受理。'),
+                : h('p', { className: 'dsh-restart-hint' }, '请求已发出，正在等待服务受理。'),
             ),
           )
         }
@@ -1221,36 +1223,36 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dshr-root' },
+        { className: 'dsh-restart-root' },
         h(
           'header',
-          { className: 'dshr-head' },
+          { className: 'dsh-restart-head' },
           h('h1', null, '服务与重启'),
           h('p', null, '查看 dsh web 的运行状态，需要时重启。'),
         ),
 
         h(
           'section',
-          { className: 'dshr-card dshr-status' },
+          { className: 'dsh-restart-card dsh-restart-status' },
           h(
             'div',
-            { className: 'dshr-statusLead' },
-            h('span', { className: 'dshr-beacon', 'data-tone': heroTone }),
+            { className: 'dsh-restart-statusLead' },
+            h('span', { className: 'dsh-restart-beacon', 'data-tone': heroTone }),
             h(
               'div',
               { style: { minWidth: 0 } },
-              h('div', { className: 'dshr-statusTitle' }, heroTitle),
-              heroMeta ? h('div', { className: 'dshr-statusMeta' }, heroMeta) : null,
+              h('div', { className: 'dsh-restart-statusTitle' }, heroTitle),
+              heroMeta ? h('div', { className: 'dsh-restart-statusMeta' }, heroMeta) : null,
             ),
           ),
           h(
             'div',
-            { className: 'dshr-statusActions' },
+            { className: 'dsh-restart-statusActions' },
             h(
               'button',
               {
                 type: 'button',
-                className: 'dshr-btn dshr-btnPrimary',
+                className: 'dsh-restart-btn dsh-restart-btnPrimary',
                 disabled: busy || loading || connLost,
                 onClick: () => setConfirmOpen(true),
               },
@@ -1263,18 +1265,18 @@ window.__ModuleLoader__.load({
         notice
           ? h(
               'section',
-              { className: 'dshr-callout', 'data-tone': noticeTone, role: 'alert' },
+              { className: 'dsh-restart-callout', 'data-tone': noticeTone, role: 'alert' },
               h(Icon, { name: 'warn', size: 15 }),
               h(
                 'div',
-                { className: 'dshr-calloutBody' },
-                h('div', { className: 'dshr-calloutTitle' }, noticeText(notice.code, notice.message) || '触发失败'),
-                notice.hint ? h('div', { className: 'dshr-calloutHint' }, notice.hint) : null,
+                { className: 'dsh-restart-calloutBody' },
+                h('div', { className: 'dsh-restart-calloutTitle' }, noticeText(notice.code, notice.message) || '触发失败'),
+                notice.hint ? h('div', { className: 'dsh-restart-calloutHint' }, notice.hint) : null,
               ),
               h(
                 'div',
-                { className: 'dshr-calloutActions' },
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost dshr-btnSm', onClick: () => setNotice(null) }, '关闭'),
+                { className: 'dsh-restart-calloutActions' },
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost dsh-restart-btnSm', onClick: () => setNotice(null) }, '关闭'),
               ),
             )
           : null,
@@ -1282,26 +1284,26 @@ window.__ModuleLoader__.load({
         launchFailed && !(dismissed && dismissed === run.runId)
           ? h(
               'section',
-              { className: 'dshr-callout', 'data-tone': 'warn', role: 'status' },
+              { className: 'dsh-restart-callout', 'data-tone': 'warn', role: 'status' },
               h(Icon, { name: 'warn', size: 15 }),
               h(
                 'div',
-                { className: 'dshr-calloutBody' },
-                h('div', { className: 'dshr-calloutTitle' }, '没能触发重启，服务没有受到影响。'),
-                h('div', { className: 'dshr-calloutHint' }, '可以再试一次，或展开详情看看原因。'),
+                { className: 'dsh-restart-calloutBody' },
+                h('div', { className: 'dsh-restart-calloutTitle' }, '没能触发重启，服务没有受到影响。'),
+                h('div', { className: 'dsh-restart-calloutHint' }, '可以再试一次，或展开详情看看原因。'),
                 h(
                   'details',
-                  { className: 'dshr-details' },
+                  { className: 'dsh-restart-details' },
                   h('summary', null, '技术详情'),
-                  h('dl', { className: 'dshr-rows' }, row('错误码', (lastFailed.error && lastFailed.error.code) || 'LAUNCH_TIMEOUT', true)),
-                  lastFailed.error && lastFailed.error.detail ? h('pre', { className: 'dshr-log' }, lastFailed.error.detail) : null,
+                  h('dl', { className: 'dsh-restart-rows' }, row('错误码', (lastFailed.error && lastFailed.error.code) || 'LAUNCH_TIMEOUT', true)),
+                  lastFailed.error && lastFailed.error.detail ? h('pre', { className: 'dsh-restart-log' }, lastFailed.error.detail) : null,
                 ),
               ),
               h(
                 'div',
-                { className: 'dshr-calloutActions' },
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnSm', onClick: trigger, disabled: busy }, '重试'),
-                h('button', { type: 'button', className: 'dshr-btn dshr-btnGhost dshr-btnSm', onClick: () => setDismissed(run.runId) }, '关闭'),
+                { className: 'dsh-restart-calloutActions' },
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnSm', onClick: trigger, disabled: busy }, '重试'),
+                h('button', { type: 'button', className: 'dsh-restart-btn dsh-restart-btnGhost dsh-restart-btnSm', onClick: () => setDismissed(run.runId) }, '关闭'),
               ),
             )
           : null,
@@ -1311,30 +1313,30 @@ window.__ModuleLoader__.load({
         sys
           ? h(
               'div',
-              { className: 'dshr-cols' },
+              { className: 'dsh-restart-cols' },
               h(
                 'section',
-                { className: 'dshr-card dshr-panel' },
+                { className: 'dsh-restart-card dsh-restart-panel' },
                 h(
                   'div',
-                  { className: 'dshr-panelHead' },
+                  { className: 'dsh-restart-panelHead' },
                   h('h2', null, '服务'),
                   connLost ? h('span', null, '断开前的状态') : null,
                 ),
                 h(
                   'dl',
-                  { className: 'dshr-rows' },
+                  { className: 'dsh-restart-rows' },
                   row('地址', addressLabel(sys), true),
                   row('进程', String(sys.pid), true),
                   row('版本', sys.dshVersion || '—', true),
                 ),
                 h(
                   'details',
-                  { className: 'dshr-details dshr-more' },
+                  { className: 'dsh-restart-details dsh-restart-more' },
                   h('summary', null, '更多信息'),
                   h(
                     'dl',
-                    { className: 'dshr-rows' },
+                    { className: 'dsh-restart-rows' },
                     row('启动方式', modeLabel(sys)),
                     row('服务单元', sys.unit || '无', true),
                     row('Node', sys.nodeVersion ? String(sys.nodeVersion).replace(/^v/, '') : '—'),
@@ -1345,27 +1347,27 @@ window.__ModuleLoader__.load({
               ),
               h(
                 'section',
-                { className: 'dshr-card dshr-panel' },
-                h('div', { className: 'dshr-panelHead' }, h('h2', null, '最近重启')),
+                { className: 'dsh-restart-card dsh-restart-panel' },
+                h('div', { className: 'dsh-restart-panelHead' }, h('h2', null, '最近重启')),
                 history.length
                   ? h(
                       'ul',
-                      { className: 'dshr-history' },
+                      { className: 'dsh-restart-history' },
                       history.map((item) =>
                         h(
                           'li',
-                          { key: item.runId, className: 'dshr-hrow', title: item.code || item.note || '' },
-                          h('span', { className: 'dshr-hwhen' }, fmtStamp(item.at)),
+                          { key: item.runId, className: 'dsh-restart-hrow', title: item.code || item.note || '' },
+                          h('span', { className: 'dsh-restart-hwhen' }, fmtStamp(item.at)),
                           h(
                             'span',
-                            { className: 'dshr-tag', 'data-tone': item.ok ? 'ok' : item.code === 'LAUNCH_TIMEOUT' ? 'warn' : 'err' },
+                            { className: 'dsh-restart-tag', 'data-tone': item.ok ? 'ok' : item.code === 'LAUNCH_TIMEOUT' ? 'warn' : 'err' },
                             item.ok ? '成功' : item.code === 'LAUNCH_TIMEOUT' ? '未触发' : '失败',
                           ),
-                          h('span', { className: 'dshr-hms' }, item.ms ? fmtDuration(item.ms) : '—'),
+                          h('span', { className: 'dsh-restart-hms' }, item.ms ? fmtDuration(item.ms) : '—'),
                         ),
                       ),
                     )
-                  : h('p', { className: 'dshr-empty' }, '还没有重启记录。'),
+                  : h('p', { className: 'dsh-restart-empty' }, '还没有重启记录。'),
               ),
             )
           : null,
@@ -1377,9 +1379,9 @@ window.__ModuleLoader__.load({
     function row(label, value, mono) {
       return h(
         'div',
-        { className: 'dshr-row' },
+        { className: 'dsh-restart-row' },
         h('dt', null, label),
-        h('dd', { className: mono ? 'mono' : '', title: String(value) }, value),
+        h('dd', { className: mono ? 'dsh-restart-mono' : '', title: String(value) }, value),
       )
     }
 

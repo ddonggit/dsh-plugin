@@ -273,6 +273,30 @@ async function runRunnerCase(name, opts) {
 
 console.log('dsh-restart 自测 · ' + TMP)
 
+await test('client: 样式统一 dsh-restart- 前缀，确认弹窗盖过宿主设置页', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
+  const cssBlock = source.match(/const CSS = `([\s\S]*?)`\n/)
+  assert.ok(cssBlock, '没有找到浏览器半的 CSS 块')
+
+  // 宿主会把所有插件样式注入同一个文档；通用类名会被其它插件同层规则覆盖。
+  const classes = [...new Set([...cssBlock[1].matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))]
+  assert.deepEqual(
+    classes.filter((name) => !name.startsWith('dsh-restart-')),
+    [],
+    '存在未加 dsh-restart- 命名空间的 CSS 类名',
+  )
+
+  // 宿主设置弹层是 z-index 1000；确认弹窗必须显式盖在它上面。
+  const maskZ = [...cssBlock[1].matchAll(/\.dsh-restart-mask\s*\{([^}]*)\}/g)]
+    .map((m) => Number((m[1].match(/z-index:\s*(\d+)/) || [])[1]))
+    .find((z) => Number.isFinite(z))
+  assert.ok(maskZ > 1000, '确认弹窗遮罩 z-index 必须高于设置弹层，当前 ' + maskZ)
+
+  // 重启按钮只负责打开确认弹窗，不能直接触发重启。
+  assert.ok(source.includes('onClick: () => setConfirmOpen(true)'), '重启按钮没有先打开确认弹窗')
+  assert.ok(source.includes('h(ConfirmDialog'), '确认弹窗组件没有被渲染')
+})
+
 await test('state: 阶段推进与耗时可序列化', () => {
   const run = newRun({ runId: 'r1', unit: 'dsh-web', port: 3081, oldPid: 10, clientRequestId: 'req-1' })
   startStep(run, 'preflight', '检查')
