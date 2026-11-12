@@ -508,35 +508,35 @@ window.__ModuleLoader__.load({
         'button',
         {
           type: 'button',
-          className: `dshr-btn dshr-btn-${kind}`,
+          className: `dsh-remote-ssh-btn dsh-remote-ssh-btn-${kind}`,
           ...rest,
         },
-        busy ? h('span', { className: 'dshr-spinner', 'aria-hidden': 'true' }) : null,
+        busy ? h('span', { className: 'dsh-remote-ssh-spinner', 'aria-hidden': 'true' }) : null,
         children,
       )
     }
 
     function IconBtn({ label, children, ...rest }) {
-      return h('button', { type: 'button', className: 'dshr-icon-btn', 'aria-label': label, title: label, ...rest }, children)
+      return h('button', { type: 'button', className: 'dsh-remote-ssh-icon-btn', 'aria-label': label, title: label, ...rest }, children)
     }
 
     function Field({ label, hint, children }) {
       return h(
         'div',
-        { className: 'dshr-field' },
-        h('span', { className: 'dshr-field-label' }, label),
+        { className: 'dsh-remote-ssh-field' },
+        h('span', { className: 'dsh-remote-ssh-field-label' }, label),
         children,
-        hint ? h('span', { className: 'dshr-field-hint' }, hint) : null,
+        hint ? h('span', { className: 'dsh-remote-ssh-field-hint' }, hint) : null,
       )
     }
 
     function Empty({ title, desc, action }) {
       return h(
         'div',
-        { className: 'dshr-empty' },
-        h('div', { className: 'dshr-empty-icon' }, h(IconServer, { size: 24 })),
-        h('h2', { className: 'dshr-empty-title' }, title),
-        h('p', { className: 'dshr-empty-desc' }, desc),
+        { className: 'dsh-remote-ssh-empty' },
+        h('div', { className: 'dsh-remote-ssh-empty-icon' }, h(IconServer, { size: 24 })),
+        h('h2', { className: 'dsh-remote-ssh-empty-title' }, title),
+        h('p', { className: 'dsh-remote-ssh-empty-desc' }, desc),
         action || null,
       )
     }
@@ -680,26 +680,26 @@ window.__ModuleLoader__.load({
       const renderMachine = (machine) =>
         h(
           'div',
-          { className: 'dshr-item', key: machine.id },
+          { className: 'dsh-remote-ssh-item', key: machine.id },
           h(
             'div',
-            { className: 'dshr-item-main' },
-            h('span', { className: 'dshr-dot', 'data-state': dotState(machine), 'aria-hidden': 'true' }),
+            { className: 'dsh-remote-ssh-item-main' },
+            h('span', { className: 'dsh-remote-ssh-dot', 'data-state': dotState(machine), 'aria-hidden': 'true' }),
             h(
               'div',
-              { className: 'dshr-item-text' },
-              h('div', { className: 'dshr-item-title' }, machine.name || machine.host),
+              { className: 'dsh-remote-ssh-item-text' },
+              h('div', { className: 'dsh-remote-ssh-item-title' }, machine.name || machine.host),
               h(
                 'div',
-                { className: 'dshr-item-meta' },
+                { className: 'dsh-remote-ssh-item-meta' },
                 `${machine.username}@${machine.host}${machine.port && machine.port !== 22 ? `:${machine.port}` : ''}`,
-                h('span', { className: 'dshr-sep' }, '·'),
+                h('span', { className: 'dsh-remote-ssh-sep' }, '·'),
                 text(t, statusKey(machine)),
               ),
             ),
             h(
               'div',
-              { className: 'dshr-item-actions' },
+              { className: 'dsh-remote-ssh-item-actions' },
               primary(machine),
               h(
                 Btn,
@@ -711,7 +711,7 @@ window.__ModuleLoader__.load({
                 IconBtn,
                 {
                   label: text(t, 'panel.action.delete'),
-                  className: 'dshr-icon-btn dshr-icon-btn-danger',
+                  className: 'dsh-remote-ssh-icon-btn dsh-remote-ssh-icon-btn-danger',
                   onClick: () => dialogStore.set({ kind: 'confirm', machine, onDone: () => void store.refresh() }),
                 },
                 h(IconTrash, { size: 15 }),
@@ -721,18 +721,18 @@ window.__ModuleLoader__.load({
           (machine.workspaces || []).length
             ? h(
                 'div',
-                { className: 'dshr-sub-list' },
+                { className: 'dsh-remote-ssh-sub-list' },
                 ...(machine.workspaces || []).map((workspace) =>
                   h(
                     'div',
-                    { className: 'dshr-sub', key: workspace.workspaceId || workspace.title },
-                    h('span', { className: 'dshr-sub-title' }, workspace.title),
-                    h('span', { className: 'dshr-sub-path' }, workspace.remoteRoot),
+                    { className: 'dsh-remote-ssh-sub', key: workspace.workspaceId || workspace.title },
+                    h('span', { className: 'dsh-remote-ssh-sub-title' }, workspace.title),
+                    h('span', { className: 'dsh-remote-ssh-sub-path' }, workspace.remoteRoot),
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: 'dshr-link',
+                        className: 'dsh-remote-ssh-link',
                         onClick: () => {
                           const ui = services?.uiWorkspace
                           if (workspace.workspaceId && ui?.connectWorkspace) void ui.connectWorkspace(workspace.workspaceId)
@@ -748,23 +748,23 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dshr-root' },
+        { className: 'dsh-remote-ssh-root' },
         h(
           'div',
-          { className: 'dshr-page' },
+          { className: 'dsh-remote-ssh-page' },
           h(
             'div',
-            { className: 'dshr-inner' },
+            { className: 'dsh-remote-ssh-inner' },
             h(
               'div',
-              { className: 'dshr-head' },
+              { className: 'dsh-remote-ssh-head' },
               h(
                 'div',
                 null,
-                h('h1', { className: 'dshr-title' }, text(t, 'panel.title')),
+                h('h1', { className: 'dsh-remote-ssh-title' }, text(t, 'panel.title')),
                 h(
                   'p',
-                  { className: 'dshr-sub' },
+                  { className: 'dsh-remote-ssh-sub' },
                   machines.length
                     ? `${text(t, 'panel.subtitle')} · ${connected}/${machines.length}`
                     : text(t, 'panel.subtitle'),
@@ -772,28 +772,28 @@ window.__ModuleLoader__.load({
               ),
               h(
                 'div',
-                { className: 'dshr-head-actions' },
+                { className: 'dsh-remote-ssh-head-actions' },
                 h(IconBtn, { label: text(t, 'panel.refresh'), onClick: () => void store.refresh() }, h(IconRefresh, { size: 15 })),
                 h(Btn, { kind: 'primary', onClick: () => openForm(null) }, h(IconPlus, { size: 14 }), text(t, 'panel.add')),
               ),
             ),
-            state?.localOnlyWarning ? h('div', { className: 'dshr-banner', 'data-kind': 'warn' }, text(t, 'panel.localOnly')) : null,
+            state?.localOnlyWarning ? h('div', { className: 'dsh-remote-ssh-banner', 'data-kind': 'warn' }, text(t, 'panel.localOnly')) : null,
             state?.loadError
               ? h(
                   'div',
-                  { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' },
-                  h('span', { className: 'dshr-banner-text' }, text(t, 'panel.loadError')),
-                  h('button', { type: 'button', className: 'dshr-link', onClick: () => void store.refresh() }, text(t, 'error.retry')),
+                  { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' },
+                  h('span', { className: 'dsh-remote-ssh-banner-text' }, text(t, 'panel.loadError')),
+                  h('button', { type: 'button', className: 'dsh-remote-ssh-link', onClick: () => void store.refresh() }, text(t, 'error.retry')),
                 )
               : null,
             error
               ? h(
                   'div',
-                  { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' },
-                  h('span', { className: 'dshr-banner-text' }, error),
+                  { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' },
+                  h('span', { className: 'dsh-remote-ssh-banner-text' }, error),
                   h(
                     'button',
-                    { type: 'button', className: 'dshr-link', onClick: () => setError('') },
+                    { type: 'button', className: 'dsh-remote-ssh-link', onClick: () => setError('') },
                     text(t, 'error.dismiss'),
                   ),
                 )
@@ -801,59 +801,59 @@ window.__ModuleLoader__.load({
             notice
               ? h(
                   'div',
-                  { className: 'dshr-notice' },
-                  h('div', { className: 'dshr-notice-title' }, `${text(t, 'notice.entered')} ${notice.title}`),
-                  h('div', { className: 'dshr-notice-desc' }, text(t, 'notice.hint')),
+                  { className: 'dsh-remote-ssh-notice' },
+                  h('div', { className: 'dsh-remote-ssh-notice-title' }, `${text(t, 'notice.entered')} ${notice.title}`),
+                  h('div', { className: 'dsh-remote-ssh-notice-desc' }, text(t, 'notice.hint')),
                   h(
                     'div',
-                    { className: 'dshr-examples' },
+                    { className: 'dsh-remote-ssh-examples' },
                     ...EXAMPLES.map((example) =>
                       h(
                         'button',
                         {
                           type: 'button',
-                          className: 'dshr-example',
+                          className: 'dsh-remote-ssh-example',
                           key: example,
                           onClick: () => void copy(example),
                           title: text(t, 'notice.copy'),
                         },
                         h('span', null, example),
-                        h('span', { className: 'dshr-example-copy' }, text(t, 'notice.copy')),
+                        h('span', { className: 'dsh-remote-ssh-example-copy' }, text(t, 'notice.copy')),
                       ),
                     ),
                   ),
-                  notice.fallback ? h('p', { className: 'dshr-field-hint' }, text(t, 'common.loading')) : null,
+                  notice.fallback ? h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'common.loading')) : null,
                 )
               : null,
             !state
-              ? h('div', { className: 'dshr-loading' }, text(t, 'common.loading'))
+              ? h('div', { className: 'dsh-remote-ssh-loading' }, text(t, 'common.loading'))
               : machines.length === 0
                 ? h(Empty, {
                     title: text(t, 'panel.empty.title'),
                     desc: text(t, 'panel.empty.desc'),
                     action: h(Btn, { kind: 'primary', onClick: () => openForm(null) }, h(IconPlus, { size: 14 }), text(t, 'panel.add')),
                   })
-                : h('div', { className: 'dshr-list' }, ...machines.map(renderMachine)),
+                : h('div', { className: 'dsh-remote-ssh-list' }, ...machines.map(renderMachine)),
             machines.length
               ? h(
                   'section',
-                  { className: 'dshr-history' },
-                  h('h2', { className: 'dshr-section' }, text(t, 'panel.recent')),
+                  { className: 'dsh-remote-ssh-history' },
+                  h('h2', { className: 'dsh-remote-ssh-section' }, text(t, 'panel.recent')),
                   audit && audit.length
                     ? h(
                         'div',
-                        { className: 'dshr-history-list' },
+                        { className: 'dsh-remote-ssh-history-list' },
                         ...audit.map((entry, index) =>
                           h(
                             'div',
-                            { className: 'dshr-history-row', key: `${entry.at || ''}-${index}` },
-                            h('span', { className: 'dshr-history-time' }, clock(entry.at)),
-                            h('span', { className: 'dshr-history-name' }, nameOf(machines, entry)),
-                            h('span', { className: 'dshr-history-action' }, entry.action === 'remote_exec' ? text(t, 'panel.audit.exec') : text(t, 'panel.audit.connect')),
+                            { className: 'dsh-remote-ssh-history-row', key: `${entry.at || ''}-${index}` },
+                            h('span', { className: 'dsh-remote-ssh-history-time' }, clock(entry.at)),
+                            h('span', { className: 'dsh-remote-ssh-history-name' }, nameOf(machines, entry)),
+                            h('span', { className: 'dsh-remote-ssh-history-action' }, entry.action === 'remote_exec' ? text(t, 'panel.audit.exec') : text(t, 'panel.audit.connect')),
                             h(
                               'span',
                               {
-                                className: 'dshr-history-state',
+                                className: 'dsh-remote-ssh-history-state',
                                 'data-state': entry.outcome === 'ok' ? 'ok' : entry.outcome === 'cancelled' ? 'idle' : 'error',
                               },
                               entry.outcome === 'ok' ? text(t, 'panel.audit.ok') : entry.outcome === 'cancelled' ? text(t, 'panel.audit.cancelled') : text(t, 'panel.audit.error'),
@@ -861,7 +861,7 @@ window.__ModuleLoader__.load({
                           ),
                         ),
                       )
-                    : h('p', { className: 'dshr-field-hint' }, text(t, 'panel.recent.empty')),
+                    : h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'panel.recent.empty')),
                 )
               : null,
           ),
@@ -974,13 +974,13 @@ window.__ModuleLoader__.load({
 
       return h(
         'form',
-        { className: 'dshr-form', onSubmit: (event) => void submit(event) },
-        h('h2', { className: 'dshr-sheet-title' }, machine ? text(t, 'form.edit.title') : text(t, 'form.add.title')),
+        { className: 'dsh-remote-ssh-form', onSubmit: (event) => void submit(event) },
+        h('h2', { className: 'dsh-remote-ssh-sheet-title' }, machine ? text(t, 'form.edit.title') : text(t, 'form.add.title')),
         h(
           Field,
           { label: text(t, 'form.name'), hint: text(t, 'form.name.hint') },
           h('input', {
-            className: 'dshr-input',
+            className: 'dsh-remote-ssh-input',
             ref: firstField,
             value: form.name,
             ['place' + 'holder']: form.address || '47.108.204.29',
@@ -991,7 +991,7 @@ window.__ModuleLoader__.load({
           Field,
           { label: text(t, 'form.address'), hint: text(t, 'form.address.hint') },
           h('input', {
-            className: 'dshr-input',
+            className: 'dsh-remote-ssh-input',
             value: form.address,
             ['place' + 'holder']: '47.108.204.29',
             autoCapitalize: 'none',
@@ -1004,7 +1004,7 @@ window.__ModuleLoader__.load({
           Field,
           { label: text(t, 'form.username') },
           h('input', {
-            className: 'dshr-input',
+            className: 'dsh-remote-ssh-input',
             value: form.username,
             ['place' + 'holder']: 'root',
             autoCapitalize: 'none',
@@ -1018,12 +1018,12 @@ window.__ModuleLoader__.load({
           { label: text(t, 'form.auth') },
           h(
             'div',
-            { className: 'dshr-segmented', role: 'group' },
+            { className: 'dsh-remote-ssh-segmented', role: 'group' },
             h(
               'button',
               {
                 type: 'button',
-                className: form.auth === 'password' ? 'dshr-segment active' : 'dshr-segment',
+                className: form.auth === 'password' ? 'dsh-remote-ssh-segment dsh-remote-ssh-active' : 'dsh-remote-ssh-segment',
                 'aria-pressed': form.auth === 'password',
                 onClick: () => set({ auth: 'password' }),
               },
@@ -1033,7 +1033,7 @@ window.__ModuleLoader__.load({
               'button',
               {
                 type: 'button',
-                className: form.auth === 'key' ? 'dshr-segment active' : 'dshr-segment',
+                className: form.auth === 'key' ? 'dsh-remote-ssh-segment dsh-remote-ssh-active' : 'dsh-remote-ssh-segment',
                 'aria-pressed': form.auth === 'key',
                 onClick: () => set({ auth: 'key' }),
               },
@@ -1047,12 +1047,12 @@ window.__ModuleLoader__.load({
               { label: text(t, 'form.password'), hint: text(t, 'form.password.hint') },
               h(
                 'div',
-                { className: 'dshr-password-block' },
+                { className: 'dsh-remote-ssh-password-block' },
                 h(
                   'div',
-                  { className: 'dshr-input-row' },
+                  { className: 'dsh-remote-ssh-input-row' },
                   h('input', {
-                    className: 'dshr-input',
+                    className: 'dsh-remote-ssh-input',
                     type: showPassword ? 'text' : 'password',
                     value: form.password,
                     autoComplete: 'new-password',
@@ -1060,20 +1060,20 @@ window.__ModuleLoader__.load({
                   }),
                   h(
                     'button',
-                    { type: 'button', className: 'dshr-link', onClick: () => setShowPassword(!showPassword) },
+                    { type: 'button', className: 'dsh-remote-ssh-link', onClick: () => setShowPassword(!showPassword) },
                     showPassword ? '隐藏' : '显示',
                   ),
                 ),
                 h(
                   'label',
-                  { className: 'dshr-check' },
+                  { className: 'dsh-remote-ssh-check' },
                   h('input', {
                     type: 'checkbox',
                     checked: form.rememberPassword,
                     onChange: (event) => set({ rememberPassword: event.target.checked }),
                   }),
                   h('span', null, text(t, 'form.rememberPassword')),
-                  h('span', { className: 'dshr-field-hint' }, text(t, 'form.rememberPassword.hint')),
+                  h('span', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'form.rememberPassword.hint')),
                 ),
               ),
             )
@@ -1083,13 +1083,13 @@ window.__ModuleLoader__.load({
               form.keyFileName
                 ? h(
                     'div',
-                    { className: 'dshr-key-row' },
-                    h('span', { className: 'dshr-key-name' }, form.keyFileName),
+                    { className: 'dsh-remote-ssh-key-row' },
+                    h('span', { className: 'dsh-remote-ssh-key-name' }, form.keyFileName),
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: 'dshr-link dshr-link-danger',
+                        className: 'dsh-remote-ssh-link dsh-remote-ssh-link-danger',
                         onClick: () => {
                           set({ keyFileName: '', keyBytes: 0 })
                           setKeyUpload(null)
@@ -1101,7 +1101,7 @@ window.__ModuleLoader__.load({
                 : h(
                     'div',
                     {
-                      className: dragging ? 'dshr-drop dragging' : 'dshr-drop',
+                      className: dragging ? 'dsh-remote-ssh-drop dsh-remote-ssh-dragging' : 'dsh-remote-ssh-drop',
                       onDragOver: (event) => {
                         event.preventDefault()
                         setDragging(true)
@@ -1115,16 +1115,16 @@ window.__ModuleLoader__.load({
                     },
                     h(
                       'label',
-                      { className: 'dshr-btn dshr-btn-secondary' },
+                      { className: 'dsh-remote-ssh-btn dsh-remote-ssh-btn-secondary' },
                       text(t, 'form.key.choose'),
                       h('input', {
                         type: 'file',
                         accept: '.pem,.key,.txt,text/plain',
-                        className: 'dshr-visually-hidden',
+                        className: 'dsh-remote-ssh-visually-hidden',
                         onChange: (event) => void readFile(event.target.files?.[0]),
                       }),
                     ),
-                    h('span', { className: 'dshr-field-hint' }, text(t, 'form.key.drop')),
+                    h('span', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'form.key.drop')),
                   ),
             ),
         form.auth === 'key'
@@ -1132,7 +1132,7 @@ window.__ModuleLoader__.load({
               Field,
               { label: text(t, 'form.passphrase'), hint: text(t, 'form.passphrase.hint') },
               h('input', {
-                className: 'dshr-input',
+                className: 'dsh-remote-ssh-input',
                 type: 'password',
                 value: form.passphrase,
                 autoComplete: 'new-password',
@@ -1142,18 +1142,18 @@ window.__ModuleLoader__.load({
           : null,
         h(
           'button',
-          { type: 'button', className: 'dshr-link', onClick: () => setAdvanced(!advanced) },
+          { type: 'button', className: 'dsh-remote-ssh-link', onClick: () => setAdvanced(!advanced) },
           advanced ? text(t, 'form.advanced.hide') : text(t, 'form.advanced'),
         ),
         advanced
           ? h(
               'div',
-              { className: 'dshr-advanced' },
+              { className: 'dsh-remote-ssh-advanced' },
               h(
                 Field,
                 { label: text(t, 'form.port'), hint: text(t, 'form.port.hint') },
                 h('input', {
-                  className: 'dshr-input',
+                  className: 'dsh-remote-ssh-input',
                   value: port,
                   inputMode: 'numeric',
                   ['place' + 'holder']: '22',
@@ -1165,7 +1165,7 @@ window.__ModuleLoader__.load({
                     'button',
                     {
                       type: 'button',
-                      className: 'dshr-link',
+                      className: 'dsh-remote-ssh-link',
                       onClick: () => {
                         const next = form.keySource === 'path' ? 'stored' : 'path'
                         set(next === 'stored' ? { keySource: next, keyFileName: '', keyBytes: 0 } : { keySource: next })
@@ -1179,7 +1179,7 @@ window.__ModuleLoader__.load({
                     Field,
                     { label: text(t, 'form.keyPath'), hint: text(t, 'form.keyPath.hint') },
                     h('input', {
-                      className: 'dshr-input',
+                      className: 'dsh-remote-ssh-input',
                       value: form.keyPath,
                       ['place' + 'holder']: '/root/.ssh/id_rsa',
                       onChange: (event) => set({ keyPath: event.target.value }),
@@ -1188,12 +1188,12 @@ window.__ModuleLoader__.load({
                 : null,
             )
           : null,
-        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        error ? h('div', { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-sheet-actions' },
+          { className: 'dsh-remote-ssh-sheet-actions' },
           h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'form.cancel')),
-          h('button', { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy }, busy ? text(t, 'form.submit.busy') : text(t, 'form.submit')),
+          h('button', { type: 'submit', className: 'dsh-remote-ssh-btn dsh-remote-ssh-btn-primary', disabled: busy }, busy ? text(t, 'form.submit.busy') : text(t, 'form.submit')),
         ),
       )
     }
@@ -1253,13 +1253,13 @@ window.__ModuleLoader__.load({
 
       return h(
         'form',
-        { className: 'dshr-form', onSubmit: (event) => void submit(event) },
-        h('h2', { className: 'dshr-sheet-title' }, title),
-        h('p', { className: 'dshr-sheet-desc' }, desc),
+        { className: 'dsh-remote-ssh-form', onSubmit: (event) => void submit(event) },
+        h('h2', { className: 'dsh-remote-ssh-sheet-title' }, title),
+        h('p', { className: 'dsh-remote-ssh-sheet-desc' }, desc),
         mode === 'trust'
           ? null
           : h('input', {
-              className: 'dshr-input',
+              className: 'dsh-remote-ssh-input',
               ref: input,
               type: mode === 'password' || mode === 'passphrase' ? 'password' : 'text',
               inputMode: mode === 'code' ? 'numeric' : undefined,
@@ -1267,14 +1267,14 @@ window.__ModuleLoader__.load({
               value,
               onChange: (event) => setValue(event.target.value),
             }),
-        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        error ? h('div', { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-sheet-actions' },
+          { className: 'dsh-remote-ssh-sheet-actions' },
           h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'auth.cancel')),
           h(
             'button',
-            { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy || (mode !== 'trust' && !value) },
+            { type: 'submit', className: 'dsh-remote-ssh-btn dsh-remote-ssh-btn-primary', disabled: busy || (mode !== 'trust' && !value) },
             mode === 'trust' ? text(t, 'auth.trust.continue') : text(t, 'auth.continue'),
           ),
         ),
@@ -1320,23 +1320,23 @@ window.__ModuleLoader__.load({
       return h(
         'form',
         {
-          className: 'dshr-form',
+          className: 'dsh-remote-ssh-form',
           onSubmit: (event) => {
             event.preventDefault()
             const chosen = path.trim() || current
             if (chosen) onPick?.(chosen)
           },
         },
-        h('h2', { className: 'dshr-sheet-title' }, text(t, 'dir.title')),
-        h('p', { className: 'dshr-sheet-desc' }, text(t, 'dir.desc')),
+        h('h2', { className: 'dsh-remote-ssh-sheet-title' }, text(t, 'dir.title')),
+        h('p', { className: 'dsh-remote-ssh-sheet-desc' }, text(t, 'dir.desc')),
         h(
           Field,
           { label: text(t, 'dir.path') },
           h(
             'div',
-            { className: 'dshr-dir-path-row' },
+            { className: 'dsh-remote-ssh-dir-path-row' },
             h('input', {
-              className: 'dshr-input',
+              className: 'dsh-remote-ssh-input',
               value: path,
               autoCapitalize: 'none',
               autoCorrect: 'off',
@@ -1348,18 +1348,18 @@ window.__ModuleLoader__.load({
           ),
         ),
         busy
-          ? h('p', { className: 'dshr-field-hint' }, text(t, 'dir.loading'))
+          ? h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'dir.loading'))
           : listing
             ? h(
                 'div',
-                { className: 'dshr-dir-list' },
+                { className: 'dsh-remote-ssh-dir-list' },
                 listing.entries?.length
                   ? listing.entries.map((entry) =>
                       h(
                         'button',
                         {
                           type: 'button',
-                          className: 'dshr-dir-item',
+                          className: 'dsh-remote-ssh-dir-item',
                           key: entry,
                           onClick: () => void load(childPath(entry)),
                         },
@@ -1367,18 +1367,18 @@ window.__ModuleLoader__.load({
                         h('span', null, entry),
                       ),
                     )
-                  : h('p', { className: 'dshr-field-hint' }, text(t, 'dir.empty')),
+                  : h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'dir.empty')),
               )
             : null,
-        listing?.truncated ? h('p', { className: 'dshr-field-hint' }, text(t, 'dir.truncated')) : null,
-        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        listing?.truncated ? h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'dir.truncated')) : null,
+        error ? h('div', { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-sheet-actions' },
+          { className: 'dsh-remote-ssh-sheet-actions' },
           h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'auth.cancel')),
           h(
             'button',
-            { type: 'submit', className: 'dshr-btn dshr-btn-primary', disabled: busy || !path.trim() },
+            { type: 'submit', className: 'dsh-remote-ssh-btn dsh-remote-ssh-btn-primary', disabled: busy || !path.trim() },
             text(t, 'dir.enter'),
           ),
         ),
@@ -1417,22 +1417,22 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dshr-form' },
-        h('h2', { className: 'dshr-sheet-title' }, text(t, 'confirm.delete.title')),
-        h('p', { className: 'dshr-sheet-desc' }, machine.name || machine.host),
-        h('p', { className: 'dshr-sheet-desc' }, text(t, 'confirm.delete.desc')),
-        count ? h('p', { className: 'dshr-sheet-desc' }, `${text(t, 'confirm.delete.withWorkspaces')} (${count})`) : null,
-        error ? h('div', { className: 'dshr-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
+        { className: 'dsh-remote-ssh-form' },
+        h('h2', { className: 'dsh-remote-ssh-sheet-title' }, text(t, 'confirm.delete.title')),
+        h('p', { className: 'dsh-remote-ssh-sheet-desc' }, machine.name || machine.host),
+        h('p', { className: 'dsh-remote-ssh-sheet-desc' }, text(t, 'confirm.delete.desc')),
+        count ? h('p', { className: 'dsh-remote-ssh-sheet-desc' }, `${text(t, 'confirm.delete.withWorkspaces')} (${count})`) : null,
+        error ? h('div', { className: 'dsh-remote-ssh-banner', 'data-kind': 'error', role: 'alert' }, error) : null,
         h(
           'div',
-          { className: 'dshr-sheet-actions' },
+          { className: 'dsh-remote-ssh-sheet-actions' },
           h(Btn, { kind: 'secondary', onClick: () => dialogStore.close(), disabled: busy }, text(t, 'confirm.cancel')),
           count
             ? h(Btn, { kind: 'secondary', onClick: () => void remove(false), disabled: busy }, text(t, 'confirm.delete.only'))
             : null,
           h(
             'button',
-            { type: 'button', className: 'dshr-btn dshr-btn-danger', disabled: busy, onClick: () => void remove(count > 0) },
+            { type: 'button', className: 'dsh-remote-ssh-btn dsh-remote-ssh-btn-danger', disabled: busy, onClick: () => void remove(count > 0) },
             count ? text(t, 'confirm.delete.all') : text(t, 'panel.action.delete'),
           ),
         ),
@@ -1457,14 +1457,14 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
-          className: 'dshr-mask',
+          className: 'dsh-remote-ssh-mask',
           onMouseDown: (event) => {
             if (event.target === event.currentTarget) dialogStore.close()
           },
         },
         h(
           'div',
-          { className: 'dshr-sheet', role: 'dialog', 'aria-modal': 'true' },
+          { className: 'dsh-remote-ssh-sheet', role: 'dialog', 'aria-modal': 'true' },
           dialog.kind === 'form'
             ? h(MachineForm, { machine: dialog.machine, onDone: dialog.onDone, t })
             : dialog.kind === 'auth'
@@ -1488,9 +1488,9 @@ window.__ModuleLoader__.load({
       const label = `${text(t, 'badge.remote')} · ${machine.name || machine.host} · ${text(t, statusKey(machine))}`
       return h(
         'span',
-        { className: 'dshr-badge', title: label, 'aria-label': label, role: 'img' },
+        { className: 'dsh-remote-ssh-badge', title: label, 'aria-label': label, role: 'img' },
         h(IconServer, { size: 13 }),
-        h('span', { className: 'dshr-badge-dot', 'data-state': status, 'aria-hidden': 'true' }),
+        h('span', { className: 'dsh-remote-ssh-badge-dot', 'data-state': status, 'aria-hidden': 'true' }),
       )
     }
 
@@ -1516,35 +1516,35 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dshr-tool' },
+        { className: 'dsh-remote-ssh-tool' },
         h(
           'button',
           {
             type: 'button',
-            className: 'dshr-tool-head',
+            className: 'dsh-remote-ssh-tool-head',
             onClick: () => toggle(),
             'aria-expanded': Boolean(expanded),
             'aria-label': expanded ? text(t, 'tool.collapse') : text(t, 'tool.expand'),
           },
-          h('span', { className: 'dshr-tool-icon' }, h(IconServer, { size: 14 })),
-          h('span', { className: 'dshr-tool-host' }, host || text(t, 'tool.title')),
-          h('code', { className: 'dshr-tool-cmd' }, command || 'remote_exec'),
-          h('span', { className: 'dshr-tool-state', 'data-state': stateName }, summary),
-          h('span', { className: expanded ? 'dshr-tool-chev open' : 'dshr-tool-chev' }, h(IconChevron, { size: 14 })),
+          h('span', { className: 'dsh-remote-ssh-tool-icon' }, h(IconServer, { size: 14 })),
+          h('span', { className: 'dsh-remote-ssh-tool-host' }, host || text(t, 'tool.title')),
+          h('code', { className: 'dsh-remote-ssh-tool-cmd' }, command || 'remote_exec'),
+          h('span', { className: 'dsh-remote-ssh-tool-state', 'data-state': stateName }, summary),
+          h('span', { className: expanded ? 'dsh-remote-ssh-tool-chev dsh-remote-ssh-open' : 'dsh-remote-ssh-tool-chev' }, h(IconChevron, { size: 14 })),
         ),
         expanded
           ? h(
               'div',
-              { className: 'dshr-tool-body' },
+              { className: 'dsh-remote-ssh-tool-body' },
               h(
                 'div',
-                { className: 'dshr-tool-body-head' },
-                command ? h('button', { type: 'button', className: 'dshr-link', onClick: () => void copy(command) }, text(t, 'tool.copy')) : null,
+                { className: 'dsh-remote-ssh-tool-body-head' },
+                command ? h('button', { type: 'button', className: 'dsh-remote-ssh-link', onClick: () => void copy(command) }, text(t, 'tool.copy')) : null,
               ),
               output || phase === 'result'
-                ? h('pre', { className: 'dshr-code' }, cleanOutput(output) || text(t, 'tool.empty'))
-                : h('p', { className: 'dshr-field-hint' }, text(t, 'tool.running')),
-              /\[输出已截断\]/.test(output) ? h('p', { className: 'dshr-field-hint' }, text(t, 'tool.truncated')) : null,
+                ? h('pre', { className: 'dsh-remote-ssh-code' }, cleanOutput(output) || text(t, 'tool.empty'))
+                : h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'tool.running')),
+              /\[输出已截断\]/.test(output) ? h('p', { className: 'dsh-remote-ssh-field-hint' }, text(t, 'tool.truncated')) : null,
             )
           : null,
       )
@@ -1552,123 +1552,123 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- styles
     const CSS = `
-.dshr-root{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);overflow:auto}
-.dshr-page{flex:1;min-height:0;overflow:auto;padding:calc(28px + var(--dsh-frame-top-clearance,0px)) 24px 40px}
-.dshr-inner{max-width:960px;margin:0 auto}
-.dshr-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
-.dshr-title{margin:0;font:var(--dsw-font-s-strong-14);color:var(--dsw-alias-label-primary)}
-.dshr-sub{margin:4px 0 0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
-.dshr-head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
-.dshr-btn{height:28px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;white-space:nowrap}
-.dshr-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dshr-btn:disabled{opacity:.4;cursor:default}
-.dshr-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
-.dshr-btn-primary:hover{background:var(--dsw-alias-button-primary-hover)}
-.dshr-btn-danger{background:transparent;border-color:transparent;color:var(--dsw-alias-state-error-primary)}
-.dshr-btn-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger)}
-.dshr-icon-btn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
-.dshr-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dshr-icon-btn-danger:hover{color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-interactive-bg-hover-danger)}
-.dshr-list{display:flex;flex-direction:column;gap:2px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:6px;background:var(--dsw-alias-bg-layer-1)}
-.dshr-item{border-radius:var(--dsw-radius-md)}
-.dshr-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dshr-item-main{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;box-sizing:border-box}
-.dshr-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}
-.dshr-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
-.dshr-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
-.dshr-item-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.dshr-item-title{font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshr-item-meta{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshr-sep{opacity:.6}
-.dshr-item-actions{display:flex;align-items:center;gap:4px;flex:none}
-.dshr-sub-list{padding:0 10px 8px 27px;display:flex;flex-direction:column;gap:2px}
-.dshr-sub{display:flex;align-items:center;gap:8px;min-height:26px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary)}
-.dshr-sub-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshr-sub-path{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-.dshr-link{border:0;background:transparent;padding:0 2px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:var(--dsw-radius-xs)}
-.dshr-link:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-.dshr-link-danger{color:var(--dsw-alias-state-error-primary)}
-.dshr-link-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
-.dshr-banner{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 12px;border-radius:var(--dsw-radius-md);font:var(--dsw-font-xxs-12)}
-.dshr-banner[data-kind=warn]{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
-.dshr-banner[data-kind=error]{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
-.dshr-banner-text{flex:1;min-width:0}
-.dshr-banner .dshr-link{color:inherit}
-.dshr-notice{margin:12px 0;padding:12px 14px;border-radius:var(--dsw-radius-lg);border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:6px}
-.dshr-notice-title{font:var(--dsw-font-xs-strong-13)}
-.dshr-notice-desc{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
-.dshr-examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.dshr-example{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
-.dshr-example:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dshr-example-copy{color:var(--dsw-alias-label-tertiary)}
-.dshr-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
-.dshr-empty-icon{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);margin-bottom:4px}
-.dshr-empty-title{margin:0;font:var(--dsw-font-m-18);font-weight:500}
-.dshr-empty-desc{margin:0 0 6px;max-width:420px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
-.dshr-loading{padding:40px 0;text-align:center;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12)}
-.dshr-history{margin-top:28px}
-.dshr-section{margin:0 0 8px;font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-tertiary);font-weight:500}
-.dshr-history-list{display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:4px 6px;background:var(--dsw-alias-bg-layer-1)}
-.dshr-history-row{display:flex;align-items:center;gap:10px;min-height:28px;padding:0 6px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
-.dshr-history-time{font-family:var(--ds-font-family-code);flex:none;width:38px}
-.dshr-history-name{color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
-.dshr-history-action{flex:none}
-.dshr-history-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
-.dshr-history-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
-.dshr-mask{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dsw-alias-bg-mask-1)}
-.dshr-sheet{width:min(480px,100%);max-height:min(82vh,760px);overflow:auto;box-sizing:border-box;padding:20px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary)}
-.dshr-sheet-title{margin:0 0 4px;font:var(--dsw-font-s-strong-14)}
-.dshr-sheet-desc{margin:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
-.dshr-form{display:flex;flex-direction:column;gap:12px}
-.dshr-form .dshr-sheet-desc{margin-top:-4px}
-.dshr-field{display:flex;flex-direction:column;gap:5px}
-.dshr-field-label{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-secondary)}
-.dshr-field-hint{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
-.dshr-input{height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-specific-input-major);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
-.dshr-input:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;border-color:transparent}
-.dshr-input-row{display:flex;align-items:center;gap:8px}
-.dshr-password-block{display:flex;flex-direction:column;gap:7px}
-.dshr-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
-.dshr-check input{width:13px;height:13px;margin:0}
-.dshr-check .dshr-field-hint{flex-basis:100%;margin-left:19px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
-.dshr-dir-path-row{display:flex;align-items:center;gap:6px}
-.dshr-dir-path-row .dshr-input{flex:1;min-width:0}
-.dshr-dir-list{display:flex;flex-direction:column;gap:1px;max-height:230px;overflow:auto;padding:4px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
-.dshr-dir-item{display:flex;align-items:center;gap:6px;width:100%;min-height:27px;padding:0 8px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer}
-.dshr-dir-item:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dshr-dir-item svg{flex:none;transform:rotate(-90deg);opacity:.7}
-.dshr-segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
-.dshr-segment{height:26px;padding:0 12px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-strong-12);cursor:pointer}
-.dshr-segment.active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft)}
-.dshr-drop{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:.5px dashed var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md)}
-.dshr-drop.dragging{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-interactive-bg-hover)}
-.dshr-key-row{display:flex;align-items:center;gap:10px;min-height:28px}
-.dshr-key-name{font-family:var(--ds-font-family-code);font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.dshr-advanced{display:flex;flex-direction:column;gap:12px;padding:12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
-.dshr-sheet-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
-.dshr-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.dshr-spinner{width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:dshr-spin .7s linear infinite;flex:none}
-@keyframes dshr-spin{to{transform:rotate(360deg)}}
-.dshr-badge{display:inline-flex;align-items:center;gap:4px;height:16px;margin-left:6px;color:var(--dsw-alias-label-tertiary);flex:none}
-.dshr-badge-dot{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
-.dshr-badge-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
-.dshr-badge-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
-.dshr-tool{margin:6px 0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
-.dshr-tool-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 12px;box-sizing:border-box;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.dshr-tool-head:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dshr-tool-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}
-.dshr-tool-host{flex:none;font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshr-tool-cmd{flex:1;min-width:0;font-family:var(--ds-font-family-code);font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshr-tool-state{flex:none;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:inline-flex;align-items:center;gap:4px}
-.dshr-tool-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
-.dshr-tool-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
-.dshr-tool-chev{display:inline-flex;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-fast) var(--ds-ease-in-out)}
-.dshr-tool-chev.open{transform:rotate(180deg)}
-.dshr-tool-body{border-top:.5px solid var(--dsw-alias-border-l1);padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px}
-.dshr-tool-body-head{display:flex;justify-content:flex-end}
-.dshr-code{margin:0;max-height:320px;overflow:auto;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:11px;line-height:19px;white-space:pre-wrap;word-break:break-word}
-@media (max-width:560px){.dshr-head{flex-direction:column;align-items:stretch;gap:10px}.dshr-head-actions{margin-left:0}.dshr-item-main{flex-wrap:wrap}.dshr-item-actions{margin-left:27px}}
-@media (prefers-reduced-motion:reduce){.dshr-spinner{animation:none}.dshr-tool-chev{transition:none}}
+.dsh-remote-ssh-root{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);overflow:auto}
+.dsh-remote-ssh-page{flex:1;min-height:0;overflow:auto;padding:calc(28px + var(--dsh-frame-top-clearance,0px)) 24px 40px}
+.dsh-remote-ssh-inner{max-width:960px;margin:0 auto}
+.dsh-remote-ssh-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.dsh-remote-ssh-title{margin:0;font:var(--dsw-font-s-strong-14);color:var(--dsw-alias-label-primary)}
+.dsh-remote-ssh-sub{margin:4px 0 0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.dsh-remote-ssh-btn{height:28px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;white-space:nowrap}
+.dsh-remote-ssh-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-remote-ssh-btn:disabled{opacity:.4;cursor:default}
+.dsh-remote-ssh-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
+.dsh-remote-ssh-btn-primary:hover{background:var(--dsw-alias-button-primary-hover)}
+.dsh-remote-ssh-btn-danger{background:transparent;border-color:transparent;color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-btn-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger)}
+.dsh-remote-ssh-icon-btn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dsh-remote-ssh-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-remote-ssh-icon-btn-danger:hover{color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-interactive-bg-hover-danger)}
+.dsh-remote-ssh-list{display:flex;flex-direction:column;gap:2px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:6px;background:var(--dsw-alias-bg-layer-1)}
+.dsh-remote-ssh-item{border-radius:var(--dsw-radius-md)}
+.dsh-remote-ssh-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-remote-ssh-item-main{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;box-sizing:border-box}
+.dsh-remote-ssh-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}
+.dsh-remote-ssh-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
+.dsh-remote-ssh-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
+.dsh-remote-ssh-item-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dsh-remote-ssh-item-title{font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-remote-ssh-item-meta{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-remote-ssh-sep{opacity:.6}
+.dsh-remote-ssh-item-actions{display:flex;align-items:center;gap:4px;flex:none}
+.dsh-remote-ssh-sub-list{padding:0 10px 8px 27px;display:flex;flex-direction:column;gap:2px}
+.dsh-remote-ssh-sub{display:flex;align-items:center;gap:8px;min-height:26px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary)}
+.dsh-remote-ssh-sub-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-remote-ssh-sub-path{color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.dsh-remote-ssh-link{border:0;background:transparent;padding:0 2px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:var(--dsw-radius-xs)}
+.dsh-remote-ssh-link:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-remote-ssh-link-danger{color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-link-danger:hover{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-banner{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 12px;border-radius:var(--dsw-radius-md);font:var(--dsw-font-xxs-12)}
+.dsh-remote-ssh-banner[data-kind=warn]{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
+.dsh-remote-ssh-banner[data-kind=error]{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-banner-text{flex:1;min-width:0}
+.dsh-remote-ssh-banner .dsh-remote-ssh-link{color:inherit}
+.dsh-remote-ssh-notice{margin:12px 0;padding:12px 14px;border-radius:var(--dsw-radius-lg);border:.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:6px}
+.dsh-remote-ssh-notice-title{font:var(--dsw-font-xs-strong-13)}
+.dsh-remote-ssh-notice-desc{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.dsh-remote-ssh-example{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
+.dsh-remote-ssh-example:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-remote-ssh-example-copy{color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 24px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dsh-remote-ssh-empty-icon{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);margin-bottom:4px}
+.dsh-remote-ssh-empty-title{margin:0;font:var(--dsw-font-m-18);font-weight:500}
+.dsh-remote-ssh-empty-desc{margin:0 0 6px;max-width:420px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-loading{padding:40px 0;text-align:center;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12)}
+.dsh-remote-ssh-history{margin-top:28px}
+.dsh-remote-ssh-section{margin:0 0 8px;font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-tertiary);font-weight:500}
+.dsh-remote-ssh-history-list{display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);padding:4px 6px;background:var(--dsw-alias-bg-layer-1)}
+.dsh-remote-ssh-history-row{display:flex;align-items:center;gap:10px;min-height:28px;padding:0 6px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-history-time{font-family:var(--ds-font-family-code);flex:none;width:38px}
+.dsh-remote-ssh-history-name{color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.dsh-remote-ssh-history-action{flex:none}
+.dsh-remote-ssh-history-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
+.dsh-remote-ssh-history-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-mask{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dsw-alias-bg-mask-1)}
+.dsh-remote-ssh-sheet{width:min(480px,100%);max-height:min(82vh,760px);overflow:auto;box-sizing:border-box;padding:20px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary)}
+.dsh-remote-ssh-sheet-title{margin:0 0 4px;font:var(--dsw-font-s-strong-14)}
+.dsh-remote-ssh-sheet-desc{margin:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-form{display:flex;flex-direction:column;gap:12px}
+.dsh-remote-ssh-form .dsh-remote-ssh-sheet-desc{margin-top:-4px}
+.dsh-remote-ssh-field{display:flex;flex-direction:column;gap:5px}
+.dsh-remote-ssh-field-label{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-label-secondary)}
+.dsh-remote-ssh-field-hint{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-input{height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:var(--dsw-radius-sm);border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-specific-input-major);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.dsh-remote-ssh-input:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px;border-color:transparent}
+.dsh-remote-ssh-input-row{display:flex;align-items:center;gap:8px}
+.dsh-remote-ssh-password-block{display:flex;flex-direction:column;gap:7px}
+.dsh-remote-ssh-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer}
+.dsh-remote-ssh-check input{width:13px;height:13px;margin:0}
+.dsh-remote-ssh-check .dsh-remote-ssh-field-hint{flex-basis:100%;margin-left:19px;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary)}
+.dsh-remote-ssh-dir-path-row{display:flex;align-items:center;gap:6px}
+.dsh-remote-ssh-dir-path-row .dsh-remote-ssh-input{flex:1;min-width:0}
+.dsh-remote-ssh-dir-list{display:flex;flex-direction:column;gap:1px;max-height:230px;overflow:auto;padding:4px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
+.dsh-remote-ssh-dir-item{display:flex;align-items:center;gap:6px;width:100%;min-height:27px;padding:0 8px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer}
+.dsh-remote-ssh-dir-item:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-remote-ssh-dir-item svg{flex:none;transform:rotate(-90deg);opacity:.7}
+.dsh-remote-ssh-segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
+.dsh-remote-ssh-segment{height:26px;padding:0 12px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-strong-12);cursor:pointer}
+.dsh-remote-ssh-segment.dsh-remote-ssh-active{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft)}
+.dsh-remote-ssh-drop{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:.5px dashed var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md)}
+.dsh-remote-ssh-drop.dsh-remote-ssh-dragging{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-remote-ssh-key-row{display:flex;align-items:center;gap:10px;min-height:28px}
+.dsh-remote-ssh-key-name{font-family:var(--ds-font-family-code);font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.dsh-remote-ssh-advanced{display:flex;flex-direction:column;gap:12px;padding:12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}
+.dsh-remote-ssh-sheet-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.dsh-remote-ssh-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.dsh-remote-ssh-spinner{width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:dsh-remote-ssh-spin .7s linear infinite;flex:none}
+@keyframes dsh-remote-ssh-spin{to{transform:rotate(360deg)}}
+.dsh-remote-ssh-badge{display:inline-flex;align-items:center;gap:4px;height:16px;margin-left:6px;color:var(--dsw-alias-label-tertiary);flex:none}
+.dsh-remote-ssh-badge-dot{width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+.dsh-remote-ssh-badge-dot[data-state=connected]{background:var(--dsw-alias-state-success-primary)}
+.dsh-remote-ssh-badge-dot[data-state=warn]{background:var(--dsw-alias-state-warn-primary)}
+.dsh-remote-ssh-tool{margin:6px 0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.dsh-remote-ssh-tool-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 12px;box-sizing:border-box;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.dsh-remote-ssh-tool-head:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-remote-ssh-tool-icon{display:inline-flex;flex:none;color:var(--dsw-alias-label-secondary)}
+.dsh-remote-ssh-tool-host{flex:none;font:var(--dsw-font-xs-strong-13);color:var(--dsw-alias-label-primary);max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-remote-ssh-tool-cmd{flex:1;min-width:0;font-family:var(--ds-font-family-code);font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-remote-ssh-tool-state{flex:none;font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);display:inline-flex;align-items:center;gap:4px}
+.dsh-remote-ssh-tool-state[data-state=ok]{color:var(--dsw-alias-state-success-primary)}
+.dsh-remote-ssh-tool-state[data-state=error]{color:var(--dsw-alias-state-error-primary)}
+.dsh-remote-ssh-tool-chev{display:inline-flex;flex:none;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-fast) var(--ds-ease-in-out)}
+.dsh-remote-ssh-tool-chev.dsh-remote-ssh-open{transform:rotate(180deg)}
+.dsh-remote-ssh-tool-body{border-top:.5px solid var(--dsw-alias-border-l1);padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.dsh-remote-ssh-tool-body-head{display:flex;justify-content:flex-end}
+.dsh-remote-ssh-code{margin:0;max-height:320px;overflow:auto;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code);font-size:11px;line-height:19px;white-space:pre-wrap;word-break:break-word}
+@media (max-width:560px){.dsh-remote-ssh-head{flex-direction:column;align-items:stretch;gap:10px}.dsh-remote-ssh-head-actions{margin-left:0}.dsh-remote-ssh-item-main{flex-wrap:wrap}.dsh-remote-ssh-item-actions{margin-left:27px}}
+@media (prefers-reduced-motion:reduce){.dsh-remote-ssh-spinner{animation:none}.dsh-remote-ssh-tool-chev{transition:none}}
 `
 
     // ------------------------------------------------------------------ apply
@@ -1701,7 +1701,7 @@ window.__ModuleLoader__.load({
               function PanelIcon({ size = 18, active }) {
                 return h(
                   'span',
-                  { className: active ? 'dshr-panel-icon active' : 'dshr-panel-icon', style: { color: active ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-tertiary)' } },
+                  { className: active ? 'dsh-remote-ssh-panel-icon dsh-remote-ssh-active' : 'dsh-remote-ssh-panel-icon', style: { color: active ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-tertiary)' } },
                   h(IconServer, { size }),
                 )
               },

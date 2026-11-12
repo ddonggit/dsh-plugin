@@ -42,22 +42,28 @@ test('the plugin registers every surface it claims', () => {
   }
 })
 
-test('every literal class name is namespaced', () => {
-  const names = [...source.matchAll(/className:\s*'([^']+)'/g)].map((match) => match[1])
+test('every class name is namespaced', () => {
+  const css = (source.match(/const CSS = `([\s\S]*?)`\n/) || [])[1] || ''
+  assert.ok(css.length > 0, 'expected inline CSS')
+  const cssNames = [...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((match) => match[1])
+  const literalNames = [...source.matchAll(/className:\s*'([^']+)'/g)]
+    .flatMap((match) => match[1].split(/\s+/))
+    .filter(Boolean)
+  const names = [...new Set([...cssNames, ...literalNames])]
   assert.ok(names.length > 20, 'expected the panel to declare class names')
   for (const name of names) {
-    assert.ok(name.startsWith('dshr-'), `class name is not namespaced: ${name}`)
+    assert.ok(name.startsWith('dsh-remote-ssh-'), `class name is not namespaced: ${name}`)
   }
 })
 
 test('dialogs live in the frame overlay instead of being hand-mounted', () => {
-  assert.ok(source.includes('dshr-mask'), 'overlay mask is missing')
+  assert.ok(source.includes('dsh-remote-ssh-mask'), 'overlay mask is missing')
   assert.equal(source.includes('document.body.appendChild'), false, 'must not mount UI on document.body')
   assert.equal(source.includes('alert('), false, 'must not use window.alert')
 })
 
 test('remote sessions carry a sidebar identity marker', () => {
-  assert.ok(source.includes('dshr-badge'), 'missing sidebar badge')
+  assert.ok(source.includes('dsh-remote-ssh-badge'), 'missing sidebar badge')
   assert.ok(source.includes('useWorkspaces'), 'badge must resolve the session workspace')
 })
 
