@@ -25,7 +25,7 @@
 - **SNI**：域名命中 ACME 证书时用公网证书；IP/localhost 用本地 CA 叶子证书。
 - **完整代理**：HTTP、SSE、WebSocket upgrade、大请求体；保留 `Host`/`Origin`，去掉 hop-by-hop 头。
 - **安全 Cookie**：HTTPS 响应里的 `Set-Cookie` 自动补 `Secure`（可关）。
-- **设置页**：DSH 设置 →「HTTPS 接入」，查看监听、证书、到期时间、ACME 与登录鉴权状态；可一键切换证书来源、填写 ACME 参数和腾讯云密钥、修改访问密码，改完立即生效（无需重启）。
+- **设置页**：DSH 设置 →「HTTPS 接入」，查看监听、证书、到期时间、ACME 与登录鉴权状态；可一键切换证书来源、填写 ACME 参数和腾讯云密钥、修改访问密码（需填当前口令），改完立即生效（无需重启）。
 - **可移植安装/卸载**：标准 DSH bundle，用 `plugin_manager install_bundle` / `remove_bundle` 或 `dsh plugin add/remove`。
 
 ## 环境要求
@@ -151,22 +151,39 @@ dsh plugin --profile web remove dsh-https
 | `auth.mintDshCookie` | `true` | 登录成功后插件自己向核心换取 `dsh-auth-*` Cookie，浏览器地址栏不会再出现 `?token=` |
 | `auth.publicPaths` | `[]` | 额外的免登录路径（`/dsh-https`、`/dsh-https/`、`/dsh-https/ca.crt` 永远免登录，供本地 CA 引导） |
 
-**首次设置**：`auth.enabled: true` 且还没有口令时，登录页会要求填「一次性口令」——它在启动时生成，保存在 `<dataDir>/auth/setup-token`（0600），设置成功后立即删除。想跳过这一步，在服务器上预置口令：
+**首次设置**：`auth.enabled: true` 且还没有口令时，登录页会要求填「一次性口令」——它在启动时生成（之后按需补生成），保存在 `<dataDir>/auth/setup-token`（0600），设置成功后立即删除。想跳过这一步，在服务器上预置口令：
+
+> 下面的命令必须在**插件包目录**里执行：npm 安装的是 `<profile>/node_modules/dsh-https`，`link:` 安装的是链接指向的仓库目录。在别的目录直接跑会报 `Cannot find module '<当前目录>/scripts/provision-auth.mjs'`。
+>
+> `DATA_DIR` 必须与 profile 里 `dsh-https` 的 `config.dataDir` 一致；只有没配 `dataDir` 时才回落到 `$DSH_HOME/https`。**不要直接写 `--data-dir "$DSH_HOME/https"`**：`DSH_HOME` 没导出时会展开成 `/https`，脚本照样报成功，但插件读的是另一份口令，登录只会得到「密码不正确」。
 
 ```bash
-# 生成随机口令，明文写到 0600 文件（推荐，口令不会出现在终端记录里）
-node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --password-file "$HOME/dsh-https-initial-password.txt"
+cd <插件包目录>                                   # 本机：/opt/dsh-plugins/dsh-https
+DATA_DIR="${DSH_HOME:-$HOME/.dsh}/https"          # 本机 profile 显式配的是 /root/.dsh/https
 
-# 或者把口令打到终端（只显示这一次）
-node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --print
+# 1) 查「设没设」：只报状态，不打印任何口令
+node scripts/provision-auth.mjs --data-dir "$DATA_DIR" --status
 
-# 查看状态 / 只轮换会话密钥（密码不变，所有浏览器下线）/ 删除口令回到首次设置
-node scripts/provision-auth.mjs --status
-node scripts/provision-auth.mjs --rotate-only
-node scripts/provision-auth.mjs --clear
+# 2) 预置 / 重设：生成新口令，明文写进 0600 文件（口令不进终端记录）
+#    路径要用新的：文件已存在时脚本会把它当成输入读，而不是重新生成
+node scripts/provision-auth.mjs --data-dir "$DATA_DIR" --password-file "$HOME/dsh-https-password-$(date +%Y%m%d).txt"
 ```
 
-**忘记密码**：`node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https"` 会生成一个新口令（**只在终端显示这一次**）并让所有已登录浏览器下线（会话密钥一换，运行中的插件会在几秒内自动读取，无需重启）；想自己指定就用 `--stdin` 或 `--password-file <写着你想要口令的文件>`。**临时关闭鉴权**：把 `auth.enabled` 改成 `false` 并重启 DSH Web。`<dataDir>/auth/password.hash` 不存在时等于回到首次设置流程（需要 `<dataDir>/auth/setup-token` 里的一次性口令）。
+**口令能查出来吗**：不能。`<dataDir>/auth/password.hash` 是 scrypt 加盐哈希（单向），文件里没有、也推不出明文；`--status`、设置页「访问密码」卡片和 `/api/dsh-https/auth/status` 只能回答「设没设」。明文只在写入口令的那一刻出现，所以写入时要留底：
+
+| 写入方式 | 明文在哪 |
+| --- | --- |
+| `--password-file <路径>` | 该文件（0600）。文件已存在时，脚本改为**从该文件读取**口令 |
+| `--stdin` | 明文来自你自己的输入源；不加 `--quiet` 时脚本仍会把它打印一次 |
+| `--print`（或什么都不给） | 只打印这一次；会留在 shell 历史和日志里，日常不建议 |
+
+**修改口令**（三种方式；都会轮换会话密钥、让所有设备退出登录，运行中的插件几秒内生效，无需重启）：
+
+1. **记得当前口令**：登录后 → 设置 →「HTTPS 接入」→「访问密码」→「修改密码」，填当前口令与新口令；或 `printf '%s\n' '<新口令>' | node scripts/provision-auth.mjs --data-dir "$DATA_DIR" --stdin --quiet`。
+2. **忘了当前口令**：直接重设，不需要旧口令——`node scripts/provision-auth.mjs --data-dir "$DATA_DIR" --password-file "$HOME/dsh-https-password-$(date +%Y%m%d).txt"`，随机口令写在那个文件里（路径要指向**不存在**的文件；已存在的文件会被当成输入读）。
+3. **只想让所有设备下线、口令不变**：`--rotate-only`；**删掉口令回到首次设置**：`--clear`（之后打开登录页会重新生成 `<dataDir>/auth/setup-token`）。
+
+**临时关闭鉴权**：把 `auth.enabled` 改成 `false` 并重启 DSH Web。`<dataDir>/auth/password.hash` 不存在时等于回到首次设置流程（需要 `<dataDir>/auth/setup-token` 里的一次性口令）。
 
 **登录页与路由**（都在插件自己的命名空间下，未登录也能访问登录/登出页）：
 
@@ -370,7 +387,8 @@ CLI 形式容易踩坑：`dsh --profile <name> web …` 会报 `too many argumen
 | 某台设备一直"连接被拒" | 那台设备还没有会话：在它上面用口令登录一次，或关掉它的旧页面（审计里表现为连续 `upgrade-denied`） |
 | 担心上游被绕过 | `ss -ltnp \| grep <upstream.port>` 必须只见 `127.0.0.1`；对外只暴露插件那个端口 |
 | `/dsh-https/ca.crt` 返回 503 | `files`/`acme` 模式下没有本地 CA，属正常 |
-| 忘了口令 | 重设：把想用的口令写进文件，再跑 `node scripts/provision-auth.mjs --data-dir "$DSH_HOME/https" --password-file <该文件>`（会轮换会话密钥，运行中的插件几秒内生效，所有设备下线）；或 `--clear` 删掉口令并轮换密钥，回到"一次性口令首次设置"，旧会话同样失效 |
+| 想知道当前口令是什么 | 查不到：存的是 scrypt 单向哈希。当初用 `--password-file <路径>` 写入过的话，明文还留在那个 0600 文件里（读出来直接用，注意别带多余空白）；否则只能重设 |
+| 忘了口令 | 口令不可反查，只能重设：**在插件包目录里**跑 `node scripts/provision-auth.mjs --data-dir "${DSH_HOME:-$HOME/.dsh}/https" --password-file "$HOME/dsh-https-password.txt"`——不需要旧口令，随机口令写进该文件，所有设备下线、几秒内生效；想自己指定就把口令写进文件后改成 `--password-file <该文件>`。`--clear` 删掉口令并轮换密钥，回到"一次性口令首次设置" |
 | 状态到底开没开 | 设置页「HTTPS 接入」卡片，或登录后 `GET /api/dsh-https/status` 看 `auth` 字段 |
 
 ## License
