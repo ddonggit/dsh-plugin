@@ -10,11 +10,9 @@
         hardLimit: 10
         # 连续多少次工具调用失败仍没汇报，也要拦一下，逼模型说明问题
         failuresBeforeBlock: 3
-        # 偏离目标时提醒/拉回（不调用任何模型，只做规则判断）
+        # 偏离目标时给一条方向核对（只提醒，不拉回）
         direction: true
         # 工具使用教练（bash 包装命令、完成未验证等即时提示）
         coach: true
-        # 每回合最多拉回几次；0 = 只核对不拉回
-        maxCorrections: 2
         # 清晰目标连续多少次没成功写入时开始核对
         noWriteLimit: 8

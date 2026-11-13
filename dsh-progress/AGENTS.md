@@ -2,9 +2,9 @@
 
 本文件约束在 `dsh-progress/` 目录内工作的代码智能体。开始改动前先读本文件；它与用户当前指令冲突时，以用户指令为准，并先说明冲突点。
 
-`dsh-progress` 是 DSH（DeepSeek Harness）Web 的 bundle 插件，做三件事：**让模型主动汇报进展**、**在方向跑偏时提醒/拉回**、**在工具用法明显绕远时给一条提示**；0.3.0 起还合并了原来的 `dsh-running-sessions`，在侧栏/标题栏汇总跨工作区的运行中、等待确认、刚完成会话。连续 N 次工具调用没汇报就软提醒，超过硬上限就拦下一次工具调用；方向类只提醒/`agent.steer`，绝不 `deny`；全程不调用任何 LLM。
+`dsh-progress` 是 DSH（DeepSeek Harness）Web 的 bundle 插件，做三件事：**让模型主动汇报进展**、**在方向跑偏时给一条核对提醒**、**在工具用法明显绕远时给一条提示**；0.3.0 起还合并了原来的 `dsh-running-sessions`，在侧栏/标题栏汇总跨工作区的运行中、等待确认、刚完成会话。连续 N 次工具调用没汇报就软提醒，超过硬上限就拦下一次工具调用；方向类只提醒，绝不 `deny`、也**不再 `agent.steer` 拉回**（0.3.3 移除，误报率太高）；全程不调用任何 LLM。
 
-当前版本 0.3.2，`node --test` 58 条用例。
+当前版本 0.3.3，`node --test` 50 条用例。
 
 ### 0. 按 DSH 插件规范工作
 
@@ -14,16 +14,16 @@
 4. **无构建、零运行时依赖**：源码即产物；只用 Node 标准库和基座已提供的 `react`。新增依赖前先证明做不到，并征得用户同意。
 5. **生命周期可清理**：浏览器半的样式注入用 `ctx.effect(() => { ...; return dispose })` 清理。宿主半的监听都是 `ctx.on`，随插件卸载自动释放。
 6. **配置 fail loud**：非法配置直接抛错，宁可装不上也不要静默跑错。配置里不放秘密（本插件没有秘密）。
-7. **版本兼容**：`engines.node >= 20`、`engines.dsh >= 0.2.1-rc.2`。用到的 `session/disposed`、`SessionSnapshot.sessionId`、`agent.steer`、`agent/turn-stopping` 等契约都在该基线上。
+7. **版本兼容**：`engines.node >= 20`、`engines.dsh >= 0.2.1-rc.2`。用到的 `session/disposed`、`SessionSnapshot.sessionId` 等契约都在该基线上。
 
 ---
 
 ## 1. 运行模型
 
-- 宿主半在 dsh web 进程里 `apply(ctx, input)`：`input` 是 patch 里的 `config`。校验后注册工具；`enforce: true` 时再挂 `tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`（仅在 `direction: true` 时）和两个状态清理监听。
+- 宿主半在 dsh web 进程里 `apply(ctx, input)`：`input` 是 patch 里的 `config`。校验后注册工具；`enforce: true` 时再挂 `tools/pre-execute`、`tools/post-execute` 和两个状态清理监听。
 - 浏览器半注册一个 factory，`inject: ['slots', 'sessions', 'uiSession', 'workspaces', 'uiWorkspace']`，在 `apply(ctx)` 里按入口开关注册五个槽位：进展卡片、输入框 dock、侧栏 `panellist`、整页 `main`、标题栏 utilities；并注入一段 CSS。**不要注册 `settings.section`**——入口开关在插件自己的「入口显示」折叠区里。
 - 卡片、状态条和会话列表共享模块级 `latest: Map<sessionId, entry>`：卡片在流式渲染时把最新一条汇报 `publish` 进去，状态条与会话列表经 `useSyncExternalStore` 读出来。**这是纯 UI 状态，不发送给模型**，不影响提示缓存。
-- 方向消息走 `user/message` 的 `source.kind`（`方向核对` / `方向纠偏` / `工具提示`），不新增工具、不改 `report_progress` 的 schema、不注册 systemPrompt。
+- 方向消息走 `user/message` 的 `source.kind`（`方向核对` / `工具提示`），不新增工具、不改 `report_progress` 的 schema、不注册 systemPrompt。
 
 目录职责：
 
@@ -32,11 +32,11 @@
 | `lib/index.js` | 宿主半：配置、工具注册、计数、软提醒、硬拦截、方向/教练接线、状态清理 |
 | `lib/text.js` | 纯函数：`truncate`、`createMessageId`、`previewValue` |
 | `lib/anchor.js` | 锚点：最新真实用户消息、goal、todos、路径、意图、清晰/模糊模式 |
-| `lib/signals.js` | 纯规则：写工具/验证命令/路径范围/bash 包装、收工原因 |
-| `lib/messages.js` | 三类上下文行与对齐/核对/纠偏/工具提示文案 |
+| `lib/signals.js` | 纯规则：写工具/验证命令/路径范围/bash 包装 |
+| `lib/messages.js` | 两类上下文行与对齐/核对/工具提示文案 |
 | `lib/client.js` | 浏览器半：进展卡片、状态条、计数片、整页会话列表、入口开关、样式、`latest` 存储 |
 | `test/host.test.mjs` | 宿主半：假 `ctx`/假 exec，覆盖原有计数、提醒、拦截、清理 |
-| `test/direction.test.mjs` | 方向/教练：纯规则 + 假 `ctx.get`/`deriveMessages`/`steer` 的行为 |
+| `test/direction.test.mjs` | 方向/教练：纯规则 + 假 `ctx.get`/`deriveMessages` 的行为 |
 | `test/client.test.mjs` | 浏览器半：vm + 假 React + 假 ctx + 假 localStorage，覆盖五个槽位、渲染、入口开关与 CSS 回归断言 |
 | `cordis.patch.yml` | bundle 插入点与默认配置 |
 | `locale/en.json`、`locale/zh.json` | 只有 `meta.title`/`meta.description` |
@@ -47,23 +47,23 @@
 
 ### 配置
 
-`DEFAULTS`：`enabled: true`、`enforce: true`、`softLimit: 7`、`hardLimit: 10`、`failuresBeforeBlock: 3`、`subagents: false`、`exempt: ['ask_user_question']`、`direction: true`、`coach: true`、`maxCorrections: 2`、`noWriteLimit: 8`。未知键、类型错、`hardLimit <= softLimit`、`softLimit < 1`、`hardLimit < 2`、`maxCorrections < 0`、`noWriteLimit < 3` 全部抛错。
+`DEFAULTS`：`enabled: true`、`enforce: true`、`softLimit: 7`、`hardLimit: 10`、`failuresBeforeBlock: 3`、`subagents: false`、`exempt: ['ask_user_question']`、`direction: true`、`coach: true`、`noWriteLimit: 8`。未知键、类型错、`hardLimit <= softLimit`、`softLimit < 1`、`hardLimit < 2`、`noWriteLimit < 3` 全部抛错。
 
-`enforce: false` 只注册工具，不挂任何提醒/纠偏/拦截监听；`enabled: false` 直接不注册。
+`enforce: false` 只注册工具，不挂任何提醒/核对/拦截监听；`enabled: false` 直接不注册。
 
 ### 状态
 
 每会话一份状态，放在 `states: Map<sessionId, state>`。字段分三组：
 
 - **进展计数**：`sinceReport`、`failuresSinceReport`、`nudged`。`report_progress` 成功 → 前三个清零；`tools/post-execute` 正常完成一次被跟踪的调用 → `sinceReport += 1`，`isError` 时 `failuresSinceReport += 1`。
-- **方向锚点/预算**：`anchor`、`alignmentShown`、`notices`、`corrections`、`turnStopSteered`。`notice` 只在工具提示里计数（每回合最多 3 条）；`corrections` 统计所有 steer（每回合最多 `maxCorrections`）。
-- **活动事实**：`lastReport`、`toolCalls`、`callsSinceWrite`、`hasWritten`、`lastWriteSeq`、`lastVerificationSeq`、`doneUnverified`、`noWriteNotified`、`noWriteReports`、`noWriteCorrected`、`scopeEscapes`、`scopeNotified`、`scopeCorrected`、`turnConcluded`。
+- **方向锚点/预算**：`anchor`、`alignmentShown`、`notices`。`notice` 只在工具提示里计数（每回合最多 3 条）。
+- **活动事实**：`lastReport`、`toolCalls`、`callsSinceWrite`、`hasWritten`、`lastWriteSeq`、`lastVerificationSeq`、`doneUnverified`、`noWriteNotified`、`scopeEscapes`、`scopeNotified`。
 
 生命周期：
 
 - `turn/start`、`turn/end` → 删除该会话状态（新回合重新给预算；崩掉的回合靠下一次 `turn/start` 兜底）。
 - `session/disposed` → 删除该会话状态，别留死会话残渣。
-- `ensureAnchor()` 在真实用户消息变化时重置方向预算（`alignmentShown`、`notices`、`corrections`、`turnStopSteered`、no-write/scope 标志）；模型自己改 todo 不重置。
+- `ensureAnchor()` 在真实用户消息变化时重置方向预算（`alignmentShown`、`notices`、no-write/scope 标志）；模型自己改 todo 不重置。
 
 ### 两个门禁的调用顺序（改动必须保持）
 
@@ -80,13 +80,13 @@
 1. `await next()`；无会话 id 直接返回。
 2. 如果 `exec.name === 'report_progress'` → `handleReportPost()`，**在 `tracked()` 之前处理**（`tracked()` 会排除本工具）。
 3. 否则 `tracked()` 过滤；`deniedCallIds.delete(callId)` 为真 → 直接返回（**被自己拦下的调用也会经过 post-execute，不跳过就会把一次拦截记成一次失败**）。
-4. `toolCalls/sinceReport/callsSinceWrite += 1`；`isError` 时 `failuresSinceReport += 1`；`result.concludesTurn === true` 时置 `turnConcluded = true`（工具主动结束回合，收工不再拉回）。
+4. `toolCalls/sinceReport/callsSinceWrite += 1`；`isError` 时 `failuresSinceReport += 1`。
 5. `ensureAnchor()`；模糊模式且无计划、未对齐过、且不是纯状态消息 → 追加一次 `方向核对`。
 6. 写工具成功 → 更新 `hasWritten/lastWriteSeq/callsSinceWrite/doneUnverified`，做范围检查；验证命令成功 → 更新 `lastVerificationSeq/doneUnverified`。
 7. `bashWrapperTip()` 命中 → 追加 `工具提示`（受 `coach` 和每回合 3 条限制）。
 8. 进度提醒保持原样：`nudged` 为真或未到 `softLimit` 就直接返回；到点置 `nudged = true`，返回 `{ ...downstream, additionalContexts: [...] }`。只追加，不替换 `content`/`value`。
 
-### 方向规则（0.2.1）
+### 方向规则（0.3.3 起只核对，不 pull back）
 
 `buildAnchor(ctx, agent, state)` 只取：
 
@@ -96,38 +96,29 @@
 - 路径：从用户请求 + goal 里提取，要求扩展名 2–8 位，跳过版本号和 URL。
 - 意图：`change` / `research` / `unknown`。
 - 模式：有路径/命令/报错 → `clear`；否则 `vague`。
-- 纯状态：`isStatusOnly(request)` 为真时，本轮跳过方向核对/纠偏和工具提示；动作请求、负面状态、问句不算纯状态。
+- 纯状态：`isStatusOnly(request)` 为真时，本轮跳过方向核对和工具提示；动作请求、负面状态、问句不算纯状态。
 
 `clear` 模式：
 
-- 意图 `change` 且 `callsSinceWrite >= noWriteLimit`：第一次 `report_progress` 追加 `方向核对`，第二次仍只读 → `agent.steer` 一次 `方向纠偏`。
-- 用户点名路径且写入越界：第一次写就追加 `方向核对`，第二次越界 → steer。
-- 报 `done` 且 `lastWriteSeq > lastVerificationSeq`：追加 `工具提示`；收工时仍未验证 → steer `方向纠偏`。汇报里写了“手动/没法自动验证/需要你看”就视为已说明，不再提示/拉回。
-- 收工时 goal active，或 `intent === 'change' && hasWritten` 且最后汇报不是 done/blocked → steer `方向纠偏`。
+- 意图 `change` 且 `callsSinceWrite >= noWriteLimit`：第一次 `report_progress` 追加一次 `方向核对`；同一个用户请求不再重复。
+- 用户点名路径且写入越界：第一次越界写追加一次 `方向核对`；写回范围内后 `scopeEscapes/scopeNotified` 复位。
+- 报 `done` 且 `lastWriteSeq > lastVerificationSeq`：追加一次 `工具提示`。汇报里写了“手动/没法自动验证/需要你看”就视为已说明，不再提示。
 - 用户点名路径时，同目录同主名（`auth.ts` ↔ `auth.test.ts`）算在范围内。
 
 `vague` 模式：
 
 - 第一次工具调用时，若没有 goal/todo、也还没对齐过，且不是纯状态消息 → 追加一次 `方向核对`，请模型先写“要什么、第一步、怎么算完成”。
 - 不检查只读不写、不检查越界（探索正常）。
-- 报 `done` 未验证 → 仍给 `工具提示`；但收工不因此硬拉。
-- 收工时模型自己写过计划（goal/pending todo/report next）却没报 done/blocked → steer `方向纠偏` 一次；没有计划且工具调用 `>= 3` → steer 一次轻量 `方向核对`。
-- `turnStopReason()` 返回 `null` 表示不打扰；最后一条助手文本是问句（`?/？` 结尾或含“请确认/需要你/要我”等）时也不打扰。
+- 报 `done` 未验证 → 仍给 `工具提示`。
 
-收工监听 `agent/turn-stopping`：
-
-- 仅在 `direction: true` 且 `enforce: true` 时注册。
-- 跳过 `signal.aborted`、子 agent（`subagents: false`）、plan mode、`turnConcluded`（工具主动结束回合，例如 `exit_plan_mode` 被用户点“要求修改”）。
-- plan mode 判定：先 `ctx.get('planMode')?.get(agent)?.active === true`；web profile 的 agent preset 会用 `isolate: { planMode: true }` 隔离该服务，根级插件读不到，这时改读共享的 `plan` 投影 `ctx.get('sessionProjections')?.snapshot(session, ['plan'])?.values?.plan?.active === true`。两处都读不到才按普通回合处理。**不要删掉投影兜底**，本机根级 plan-mode 实测是 inactive。
-- 每回合最多一次收工 steer（`turnStopSteered`）；总 steer 仍受 `maxCorrections` 限制。
-- 已经报 `done` 且 `doneUnverified === false`、或报 `blocked`，不再拉回。
+**已移除（0.3.3）**：所有 `agent.steer` 拉回、`agent/turn-stopping` 收工监听、`turnStopReason()`、`maxCorrections`。不要再加回来：实际工作里误报率太高，打断成本大于收益。方向判断的最高级别就是对话尾部的一条 `方向核对`。
 
 ### 提醒消息
 
-- `PROGRESS_KIND = '进度提醒'`，`DIRECTION_CHECK_KIND = '方向核对'`，`DIRECTION_CORRECTION_KIND = '方向纠偏'`，`TOOL_TIP_KIND = '工具提示'`。
+- `PROGRESS_KIND = '进度提醒'`，`DIRECTION_CHECK_KIND = '方向核对'`，`TOOL_TIP_KIND = '工具提示'`。
 - 这些就是 `user/message` 的 `source.kind`；客户端把 `kind` 原样当上下文行标签显示，所以**必须是给人看的中文**。
 - `source` 形状：`{ kind, form: 'notice', summary }`；`form: 'notice'` 时 `summary` 必填，显示在标签后。
-- 方向纠偏/核对正文必须包含：用户目标、观察到什么、为什么可疑、建议下一步、逃生口（“如果是必要的关联，用一句话说明；如果已回到目标，忽略”），并声明“这是自动提醒，不是用户的新指令”。
+- 方向核对正文必须包含：用户目标、观察到什么、为什么可疑、建议下一步、逃生口（“如果是必要的关联，用一句话说明；如果已回到目标，忽略”），并声明“这是自动提醒，不是用户的新指令”。
 
 ### 已知取舍
 
@@ -136,7 +127,7 @@
 - 同一操作原样重复失败交给基座 `dsh-repeat-tool-reminder`（它默认在 web profile 启用，阈值 3/5/8），本插件不重复。
 - 未汇报次数按回合计；跨回合不累计。
 - `deniedCallIds` 超过 512 条时整表清空（防止长会话无界增长）。极端并发批次下可能漏记一次“这是被拦的那次”，把拦截计成失败；已知、暂不修。
-- 被 steer 的纠正消息会让模型多跑一步；这是“拉回”的代价，已用 `maxCorrections`、每回合一次收工 steer 限流。
+- 误报只表现为对话里多一条 `方向核对`，不会把模型拉回来多跑一步；这是 0.3.3 移除 steer 后的主要收益。
 
 ---
 
@@ -208,13 +199,13 @@
 ## 5. 测试
 
 ```bash
-npm test          # node --test，当前 58 条
+npm test          # node --test，当前 50 条
 node --check lib/index.js lib/text.js lib/anchor.js lib/signals.js lib/messages.js lib/client.js
 ```
 
 - 测试必须离线：假 `ctx`、假 React、vm 跑真实 `client.js`，不连真实 DSH。
 - 宿主测试覆盖：软提醒恰好一次、硬拦一次、被拦调用不计失败、ask 也要过预算、`exempt`/子会话/PTC 不计数、会话销毁清理、`enforce: false` 不拦。
-- 方向测试覆盖：清晰/模糊分类、路径提取与范围、bash 包装、收工原因；纯状态/确认消息识别与“不提醒”行为；模糊对齐、只读不写、越界、完成未验证、goal 未收口、自己计划、无计划轻核对、问句跳过；子 agent/PTC/plan mode（服务不可见时读投影）/`concludesTurn` 收工不拉回/普通回合仍拉回/`direction: false`；配置报错；不访问 `systemPrompt`/`llm`。
+- 方向测试覆盖：清晰/模糊分类、路径提取与范围、bash 包装；纯状态/确认消息识别与“不提醒”行为；模糊对齐、只读不写、越界、完成未验证、`direction: false`；**不再调用 `agent.steer`、不再注册 `agent/turn-stopping`**；子 agent/PTC；配置报错（含 `maxCorrections` 作为未知键报错）；不访问 `systemPrompt`/`llm`。
 - 客户端测试覆盖：五个槽位（且没有 `settings.section`）、卡片三态、`call: null` 不算失败、无 `sessionId` prop 时靠快照兜底、状态条在运行中/空闲/无其他会话时的分支、计数片与整页列表的过滤/排序/进展副标题、入口开关的锁定逻辑、缺时间戳/未来时间戳/工作区计数回归、`.dpg-strip` 的宽度/居中 CSS 回归。
 - 不为通过而放宽断言或删用例；实现错了改实现。
 - 视觉改动没有自动化像素测试：用无头浏览器量一下真实宽高（playwright + 抓取插件 CSS 拼页面），并在汇报里写「已测量」或「仅人工验证」。
@@ -228,8 +219,8 @@ node --check lib/index.js lib/text.js lib/anchor.js lib/signals.js lib/messages.
 3. 选对层：计数/拦截/文案/方向规则进 `lib/index.js` 或 `lib/*.js`；卡片/状态条/样式进 `lib/client.js`。
 4. 补测试：行为变化必须有断言，断言具体状态、文案、调用次数，不只断言「没抛异常」。
 5. 更新文档：`README.md` 的「用户看到什么」「模型怎么被管住」「已知边界」和 `## 变更记录`；用户可见变化升 `package.json` 版本，并同步根仓库 `README.md` 的插件表。
-6. 跑 `npm test`，确认 58 条全过；再跑 `node --check`。
-7. 提交：只 `git add dsh-progress/...`，在父仓库 `/opt/dsh-plugins` 提交；中文 Conventional Commits（如 `feat: 增加双模式方向纠偏`）。默认不 push，用户明确要求时才推送；不 force push、不改写历史。
+6. 跑 `npm test`，确认 50 条全过；再跑 `node --check`。
+7. 提交：只 `git add dsh-progress/...`，在父仓库 `/opt/dsh-plugins` 提交；中文 Conventional Commits（如 `feat: 增加双模式方向核对`）。默认不 push，用户明确要求时才推送；不 force push、不改写历史。
 
 ---
 
@@ -247,9 +238,9 @@ node --check lib/index.js lib/text.js lib/anchor.js lib/signals.js lib/messages.
 
 - 浏览器半的视觉没有自动化测试，靠无头测量 + 人工确认。
 - 宿主半改动要重启 dsh web 才生效；当前会话可能就是那个进程，不要为了验证去重启。
-- 方向规则没有语义理解，模糊目标/反讽/多目标时可能误判；已用“模糊模式只对齐、不硬拉”和“只提醒不拦截”降低影响。
+- 方向规则没有语义理解，模糊目标/反讽/多目标时可能误判；已用“模糊模式只对齐”和“只提醒不拦截、不 steer”降低影响。
 - 纯状态识别是保守的关键词/句式规则；拿不准会按正常任务处理，不会为了“安静”而跳过真正的工作。
-- `agent.steer` 不保证模型服从；它只是把纠正消息放到下一步。
+- 0.3.3 起**不再 `agent.steer` 拉回**：方向规则误判时只多一条对话提醒，模型可能继续原做法，也可能自己调整。
 - 不会自动回滚文件、不会自动创建/修改 goal/todo。
 - 「未汇报次数」按回合计，跨回合不累计。
 - `deniedCallIds` 的 512 上限是已知取舍（见 2. 已知取舍）。

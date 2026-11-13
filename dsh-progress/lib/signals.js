@@ -1,5 +1,5 @@
 // 纯规则：只认工具名、参数、路径、错误文本这些硬事实，不做语义理解。
-// 所有函数都不访问网络/模型；上层负责把结论变成提醒或 steer。
+// 所有函数都不访问网络/模型；上层负责把结论变成提醒。
 
 import { posix } from 'node:path'
 
@@ -125,30 +125,4 @@ export function errorText(result) {
     if (block !== undefined) return truncate(block.text, 160)
   }
   return ''
-}
-
-/**
- * 回合即将结束时是否需要拉回/核对。返回 null 表示不该打扰。
- * 模糊模式只按“模型自己写下的计划”拉回；没计划就只做一次轻核对。
- */
-export function turnStopReason(anchor, state) {
-  if (!anchor || !state) return null
-  if (state.toolCalls === 0) return null
-  if (anchor.mode === 'clear' && state.doneUnverified) return 'done-unverified'
-
-  const report = state.lastReport
-  const reportedDone = report?.phase === 'done' || report?.phase === 'blocked'
-  if (reportedDone) return null
-
-  if (anchor.mode === 'clear') {
-    if (anchor.goalActive) return 'goal-active'
-    if (anchor.intent === 'change' && state.hasWritten) return 'not-done'
-    return null
-  }
-
-  if (anchor.mode === 'vague') {
-    if (anchor.hasPlan) return 'own-plan'
-    if (state.toolCalls >= 3) return 'vague-no-plan'
-  }
-  return null
 }

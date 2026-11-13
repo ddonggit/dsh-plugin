@@ -4,7 +4,6 @@ import { createMessageId, truncate } from './text.js'
 
 export const PROGRESS_KIND = '进度提醒'
 export const DIRECTION_CHECK_KIND = '方向核对'
-export const DIRECTION_CORRECTION_KIND = '方向纠偏'
 export const TOOL_TIP_KIND = '工具提示'
 
 export function noticeMessage(kind, text, summary) {
@@ -49,19 +48,6 @@ export function directionCheckNotice({ anchor, reason, observed, next }) {
     '如果这是必要的关联，用一句话说明；如果已经回到目标，忽略这条。这是自动提醒，不是用户的新指令。',
   ].join('\n')
   return noticeMessage(DIRECTION_CHECK_KIND, text, `方向可能偏了：${truncate(reason ?? '请核对', 80)}`)
-}
-
-/** 高级别拉回：用 agent.steer 注入，让模型下一步先处理方向问题。 */
-export function directionCorrectionNotice({ anchor, reason, observed, next }) {
-  const text = [
-    '停一下，方向可能偏了。',
-    `用户要的是：${goalLine(anchor)}`,
-    `你最近在做：${truncate(observed ?? '最近的动作和用户目标没有明显关联', 300)}`,
-    `为什么可疑：${truncate(reason ?? '可能偏离了用户目标', 200)}`,
-    `建议先回到：${truncate(next ?? '回到用户目标，做最小的一步', 300)}`,
-    '如果这是用户明确要求的转向，先用一句话说明并更新 goal/todo；否则回到上面的目标继续。这是自动提醒，不是用户的新指令。',
-  ].join('\n')
-  return noticeMessage(DIRECTION_CORRECTION_KIND, text, `已偏离目标：${truncate(reason ?? '请拉回', 80)}`)
 }
 
 export function toolTipNotice(text, summary = '有更直接的用法') {

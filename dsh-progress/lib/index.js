@@ -1,23 +1,16 @@
-// Host half. 三件事：注册 report_progress、按会话统计“多久没汇报”、在规则触发时把方向拉回。
+// Host half. 注册 report_progress、按会话统计“多久没汇报”、在规则触发时追加一条方向核对/工具提示。
 //
 // 两条硬约束（改动前先读）：
 // 1. 缓存前缀：系统提示 + 工具声明构成请求前缀。本插件刻意不注册任何 systemPrompt 分节，
-//    工具名/描述/参数在进程内是常量；提醒只追加在对话尾部（post-execute 的 additionalContexts
-//    或 agent.steer 的下一轮消息）。
+//    工具名/描述/参数在进程内是常量；提醒只追加在对话尾部（post-execute 的 additionalContexts）。
 // 2. 不改写既有内容：post-execute 只 spread 下游 decision 并追加 additionalContexts，
 //    绝不替换 content/value。
 
-import {
-  buildAnchor,
-  isManualVerification,
-  isQuestion,
-  lastAssistantText,
-} from './anchor.js'
+import { buildAnchor, isManualVerification } from './anchor.js'
 import {
   alignmentNotice,
   bashTipNotice,
   directionCheckNotice,
-  directionCorrectionNotice,
   doneUnverifiedTip,
   noticeMessage as notice,
   PROGRESS_KIND,
@@ -28,7 +21,6 @@ import {
   isPathInScope,
   isVerificationCommand,
   isWriteTool,
-  turnStopReason,
 } from './signals.js'
 import { truncate } from './text.js'
 
@@ -54,7 +46,6 @@ const DEFAULTS = {
   exempt: ['ask_user_question'],
   direction: true,
   coach: true,
-  maxCorrections: 2,
   noWriteLimit: 8,
 }
 
@@ -104,7 +95,6 @@ function resolveConfig(input) {
     exempt: readList('exempt', input.exempt),
     direction: readBool('direction', input.direction),
     coach: readBool('coach', input.coach),
-    maxCorrections: readInt('maxCorrections', input.maxCorrections, 0),
     noWriteLimit: readInt('noWriteLimit', input.noWriteLimit, 3),
   }
 
@@ -223,8 +213,6 @@ export function apply(ctx, input) {
         anchor: null,
         alignmentShown: false,
         notices: 0,
-        corrections: 0,
-        turnStopSteered: false,
         lastReport: null,
         toolCalls: 0,
         callsSinceWrite: 0,
@@ -233,12 +221,8 @@ export function apply(ctx, input) {
         lastVerificationSeq: 0,
         doneUnverified: false,
         noWriteNotified: false,
-        noWriteReports: 0,
-        noWriteCorrected: false,
         scopeEscapes: 0,
         scopeNotified: false,
-        scopeCorrected: false,
-        turnConcluded: false,
       }
       states.set(sessionId, state)
     }
@@ -308,17 +292,12 @@ export function apply(ctx, input) {
       return null
     }
     if (state.anchor === null || state.anchor.request !== next.request) {
-      // 新用户请求：重新给纠偏预算；旧请求上的“已提醒”不能带到新任务。
+      // 新用户请求：重新给核对预算；旧请求上的“已提醒”不能带到新任务。
       state.alignmentShown = false
       state.notices = 0
-      state.corrections = 0
-      state.turnStopSteered = false
       state.noWriteNotified = false
-      state.noWriteReports = 0
-      state.noWriteCorrected = false
       state.scopeEscapes = 0
       state.scopeNotified = false
-      state.scopeCorrected = false
     }
     state.anchor = next
     return next
@@ -339,81 +318,6 @@ export function apply(ctx, input) {
     if (!config.coach || state.notices >= 3) return downstream
     state.notices += 1
     return withContexts(downstream, [message])
-  }
-
-  const steer = (agent, state, message) => {
-    if (!config.direction || state.corrections >= config.maxCorrections) return false
-    if (typeof agent?.steer !== 'function') return false
-    try {
-      agent.steer(message)
-      state.corrections += 1
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  /**
-   * 这个会话是否在 plan mode。
-   *
-   * 先问 planMode 服务；但 web profile 的 agent preset 会把 planMode 隔离到
-   * preset 子作用域里，根级插件用 ctx.get('planMode') 可能拿不到（本机实测
-   * 根级 plan-mode 是 inactive）。所以再读一次共享的 `plan` 投影：它由真正
-   * 在跑的那个 plan-mode 实例注册，客户端也靠它显示模式，根级插件读得到。
-   */
-  const planModeActive = (agent) => {
-    try {
-      if (ctx.get?.('planMode')?.get?.(agent)?.active === true) return true
-    } catch {
-      // 服务没注册或还没就绪：继续看投影。
-    }
-    try {
-      const plan = ctx.get?.('sessionProjections')?.snapshot?.(agent?.session, ['plan'])?.values?.plan
-      return plan?.active === true
-    } catch {
-      return false
-    }
-  }
-
-  const turnStopMessage = (reason, anchor, state) => {
-    if (reason === 'done-unverified') {
-      return directionCorrectionNotice({
-        anchor,
-        reason: '报了完成，但上次写文件后没有成功验证',
-        observed: `最近 ${state.toolCalls} 次调用里没有看到成功的测试/构建`,
-        next: '先跑一个最小验证；已经用自定义脚本核对过就忽略这条；确实不能跑，就 report_progress 写明“手动验证/需要你看”。',
-      })
-    }
-    if (reason === 'goal-active') {
-      return directionCorrectionNotice({
-        anchor,
-        reason: 'goal 还是 active，回合却要结束了',
-        observed: `当前 goal：${anchor.goal ?? '（未读到）'}`,
-        next: '继续做；如果做完了就 report_progress(done)，做不下去就 blocked。',
-      })
-    }
-    if (reason === 'not-done') {
-      return directionCorrectionNotice({
-        anchor,
-        reason: '用户要的是改动，但还没有收口',
-        observed: `已经写过文件，最后一次汇报是 ${state.lastReport?.phase ?? '（没有汇报）'}`,
-        next: '补验证并 report_progress(done)，或写明还差什么。',
-      })
-    }
-    if (reason === 'own-plan') {
-      return directionCorrectionNotice({
-        anchor,
-        reason: '你自己写下的计划还没收口',
-        observed: `计划：${anchor.declaredPlan ?? '（没有读到）'}`,
-        next: '对照计划；没做完就继续，做完/做不了就 report_progress(done/blocked)。',
-      })
-    }
-    return directionCheckNotice({
-      anchor,
-      reason: '目标较开放，回合要结束了还没有写下计划',
-      observed: `已经调用了 ${state.toolCalls} 次工具`,
-      next: '用一句话说明你理解的结果和下一步，再收工；如果已经完成就 report_progress(done)。',
-    })
   }
 
   /* ---------------- 工具 ---------------- */
@@ -475,18 +379,9 @@ export function apply(ctx, input) {
     if (report.phase === 'done' || report.phase === 'blocked') return next
     if (anchor === null) return next
 
-    // 清晰 + 要改东西，却连着很多次没有成功写入：先核对，第二次汇报再拉回。
+    // 清晰 + 要改东西，却连着很多次没有成功写入：每个用户请求只核对一次。
     if (anchor.mode === 'clear' && anchor.intent === 'change' && state.callsSinceWrite >= config.noWriteLimit) {
-      state.noWriteReports += 1
-      if (state.noWriteReports >= 2 && !state.noWriteCorrected) {
-        const message = directionCorrectionNotice({
-          anchor,
-          reason: `已经连续 ${state.callsSinceWrite} 次调用没有成功写入文件`,
-          observed: `最近一次成功写入在 ${state.lastWriteSeq === 0 ? '本回合还没有' : `第 ${state.lastWriteSeq} 次调用`}`,
-          next: '先确认要改哪个文件，做一次最小写入；只读调查已经够了。',
-        })
-        if (steer(agent, state, message)) state.noWriteCorrected = true
-      } else if (!state.noWriteNotified) {
+      if (!state.noWriteNotified) {
         state.noWriteNotified = true
         next = addCheck(
           next,
@@ -500,17 +395,9 @@ export function apply(ctx, input) {
       }
     }
 
-    // 写入超出用户点名范围：第一次核对，第二次拉回。
+    // 写入超出用户点名范围：每个用户请求只核对一次。
     if (anchor.mode === 'clear' && anchor.paths.length > 0 && state.scopeEscapes > 0) {
-      if (state.scopeEscapes >= 2 && !state.scopeCorrected) {
-        const message = directionCorrectionNotice({
-          anchor,
-          reason: '写入目标超出了用户点名的范围',
-          observed: `用户点名：${anchor.paths.join('、')}`,
-          next: '确认这个文件是否必须改；如果是，先用一句话说明关联，否则回到点名范围。',
-        })
-        if (steer(agent, state, message)) state.scopeCorrected = true
-      } else if (!state.scopeNotified) {
+      if (!state.scopeNotified) {
         state.scopeNotified = true
         next = addCheck(
           next,
@@ -545,9 +432,6 @@ export function apply(ctx, input) {
     state.sinceReport += 1
     state.callsSinceWrite += 1
     if (result?.isError === true) state.failuresSinceReport += 1
-    // 工具主动结束了回合（例如 exit_plan_mode 被用户“要求修改”后退回输入框）：
-    // 这是有意的收工，不是忘了汇报，收工时不要把它拉回来。
-    if (result?.concludesTurn === true) state.turnConcluded = true
 
     const anchor = ensureAnchor(agent, state)
     const directionActive = config.direction && anchor !== null && anchor.statusOnly !== true
@@ -566,18 +450,9 @@ export function apply(ctx, input) {
           if (isPathInScope(target, anchor.paths)) {
             state.scopeEscapes = 0
             state.scopeNotified = false
-            state.scopeCorrected = false
           } else {
             state.scopeEscapes += 1
-            if (state.scopeEscapes >= 2 && !state.scopeCorrected) {
-              const message = directionCorrectionNotice({
-                anchor,
-                reason: '写入目标超出了用户点名的范围',
-                observed: `这次写入 ${target}，用户点名：${anchor.paths.join('、')}`,
-                next: '确认是否必须改这个文件；如果是，先说明关联，否则回到点名范围。',
-              })
-              if (steer(agent, state, message)) state.scopeCorrected = true
-            } else if (!state.scopeNotified) {
+            if (!state.scopeNotified) {
               state.scopeNotified = true
               nextDecision = addCheck(
                 nextDecision,
@@ -595,9 +470,7 @@ export function apply(ctx, input) {
         state.hasWritten = true
         state.lastWriteSeq = state.toolCalls
         state.callsSinceWrite = 0
-        state.noWriteReports = 0
         state.noWriteNotified = false
-        state.noWriteCorrected = false
         state.doneUnverified = true
       }
     } else if (isVerificationCommand(exec) && result?.isError !== true) {
@@ -615,34 +488,6 @@ export function apply(ctx, input) {
     state.nudged = true
     return withContexts(nextDecision, [notice(PROGRESS_KIND, nudgeText(state), nudgeSummary(state))])
   })
-
-  /* ---------------- 收工前拉回 ---------------- */
-
-  if (config.direction) {
-    ctx.on('agent/turn-stopping', (payload) => {
-      const agent = payload?.agent
-      if (agent === undefined || agent === null) return
-      if (payload?.signal?.aborted) return
-      if (!config.subagents && isSubagent(agent)) return
-      if (planModeActive(agent)) return
-
-      const sessionId = agent.session?.id
-      if (sessionId === undefined) return
-      const state = states.get(sessionId)
-      if (state === undefined || state.turnStopSteered || state.turnConcluded) return
-
-      const report = state.lastReport
-      if (report?.phase === 'blocked') return
-      if (report?.phase === 'done' && !state.doneUnverified) return
-      if (isQuestion(lastAssistantText(agent))) return
-
-      const anchor = ensureAnchor(agent, state)
-      if (anchor === null || anchor.statusOnly) return
-      const reason = turnStopReason(anchor, state)
-      if (reason === null) return
-      if (steer(agent, state, turnStopMessage(reason, anchor, state))) state.turnStopSteered = true
-    })
-  }
 
   /* ---------------- 门禁 ---------------- */
 

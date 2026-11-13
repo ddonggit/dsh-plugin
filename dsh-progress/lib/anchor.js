@@ -11,7 +11,6 @@ const RESEARCH_WORDS = /(分析|调研|看看|看下|为什么|怎么回事|排�
 const COMMAND_WORDS = /(`[^`]+`|\b(npm|pnpm|yarn|bun|node|python|pytest|go\s+test|cargo\s+test|git|docker|make|tsc|vitest|jest)\b|(跑|执行|运行).*(测试|构建|test|build))/i
 const ERROR_WORDS = /(\b(error|exception|traceback|failed|failure|crash|undefined|null)\b|报错|失败|崩溃|\b(500|404|403|401)\b)/i
 const MANUAL_VERIFY_WORDS = /(手动|没法自动验证|无法自动验证|不能自动验证|需要你看|你可以打开|请你看看|你手动|没法跑|不能跑)/i
-const QUESTION_WORDS = /(请确认|需要你|要我|你希望|你看看|你试试|你觉得|要不要|可以吗|是否|等你|我先做到这里|等你确认)/i
 
 // 纯状态/确认：只认“已经发生的结果”，不认动作请求。
 // 这些规则刻意保守：拿不准就当正常任务，宁可多问一句也不漏掉真正的工作。
@@ -33,15 +32,6 @@ function textOfContent(content) {
     .filter((block) => block?.type === 'text' && typeof block.text === 'string')
     .map((block) => block.text)
     .join('')
-}
-
-function lastMeaningfulLine(text) {
-  if (typeof text !== 'string') return ''
-  const lines = text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
-  return lines.at(-1) ?? ''
 }
 
 /** 从用户请求和 goal 里提取显式路径；没有就返回空数组。 */
@@ -83,14 +73,6 @@ export function classifyIntent(text) {
   return 'unknown'
 }
 
-export function isQuestion(text) {
-  if (typeof text !== 'string') return false
-  const last = lastMeaningfulLine(text)
-  if (last === '') return false
-  if (/[?？]$/.test(last)) return true
-  return QUESTION_WORDS.test(text)
-}
-
 export function isManualVerification(text) {
   return typeof text === 'string' && MANUAL_VERIFY_WORDS.test(text)
 }
@@ -122,7 +104,7 @@ function isStatusClause(clause) {
 
 /**
  * 纯状态/确认消息：例如“已经重启了web”“好了”“收到”“测试通过了”。
- * 这类消息没有新任务，不应该触发方向核对/纠偏或工具提示。
+ * 这类消息没有新任务，不应该触发方向核对或工具提示。
  * 动作请求（“重启服务”“修复登录”）、负面状态（“还是不行”）和问句都不算。
  */
 export function isStatusOnly(text) {
@@ -160,24 +142,6 @@ export function latestUserRequest(agent) {
     if (text !== '') return truncate(text, 1200)
   }
   return null
-}
-
-/** 最后一条助手可见文本，用来判断“是不是在问用户”。 */
-export function lastAssistantText(agent) {
-  let messages
-  try {
-    messages = agent?.session?.deriveMessages?.()
-  } catch {
-    return ''
-  }
-  if (!Array.isArray(messages)) return ''
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role !== 'assistant') continue
-    const text = textOfContent(message.content).trim()
-    if (text !== '') return truncate(text, 600)
-  }
-  return ''
 }
 
 /** 只取 active goal 的 objective；暂停/完成/阻塞都不算当前锚点。 */

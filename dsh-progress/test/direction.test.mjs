@@ -1,4 +1,4 @@
-// 方向纠偏与工具教练的离线测试：不启动 DSH、不连模型，只验证规则和边界。
+// 方向核对与工具教练的离线测试：不启动 DSH、不连模型，只验证规则和边界。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -8,7 +8,6 @@ import {
   classifyGoal,
   classifyIntent,
   extractPaths,
-  isQuestion,
   isStatusOnly,
 } from '../lib/anchor.js'
 import {
@@ -16,7 +15,6 @@ import {
   isPathInScope,
   isVerificationCommand,
   isWriteTool,
-  turnStopReason,
 } from '../lib/signals.js'
 
 /* ---------------- 假环境 ---------------- */
@@ -37,13 +35,10 @@ function makeExec(agent, overrides = {}) {
   }
 }
 
-function makeAgent({ request = null, assistant = '', header = {} } = {}) {
+function makeAgent({ request = null, header = {} } = {}) {
   const messages = []
   if (request !== null) {
     messages.push({ role: 'user', content: [{ type: 'text', text: request }], source: { kind: 'user' } })
-  }
-  if (assistant !== '') {
-    messages.push({ role: 'assistant', content: [{ type: 'text', text: assistant }], source: { kind: 'assistant' } })
   }
   const steered = []
   return {
@@ -77,11 +72,7 @@ function makeCtx(env = {}) {
     get(name) {
       if (name === 'goals') return { get: () => env.goal ?? null }
       if (name === 'sessionProjections') return {
-        snapshot: () => ({ values: { todos: env.todos ?? null, plan: env.planView ?? null } }),
-      }
-      if (name === 'planMode') {
-        if (env.planModeService === false) return undefined
-        return { get: () => ({ active: env.planMode === true }) }
+        snapshot: () => ({ values: { todos: env.todos ?? null } }),
       }
       return undefined
     },
@@ -91,12 +82,7 @@ function makeCtx(env = {}) {
     const handler = handlersOf('tools/post-execute')[0]
     return handler(exec, result, async () => downstream)
   }
-  const stopping = async () => {
-    for (const handler of handlersOf('agent/turn-stopping')) {
-      await handler({ agent: env.agent, turn: 1, signal: new AbortController().signal })
-    }
-  }
-  return { ctx, tools, listeners, post, stopping }
+  return { ctx, tools, listeners, post }
 }
 
 function boot({ config = {}, env = {}, agent = makeAgent() } = {}) {
@@ -129,8 +115,6 @@ test('目标分类：有路径/命令/报错才算清晰，模糊目标按模糊
   assert.equal(classifyIntent('修复 src/auth.ts 的登录 500'), 'change')
   assert.equal(classifyIntent('分析一下为什么构建失败'), 'research')
   assert.equal(classifyIntent('帮我做个好看的待办应用'), 'unknown')
-  assert.equal(isQuestion('已经完成。\n需要我继续吗？'), true)
-  assert.equal(isQuestion('已经完成，直接收工。'), false)
 })
 
 test('纯状态/确认消息：只认已经发生的结果，不认动作请求', () => {
@@ -199,19 +183,6 @@ test('bash 包装提示只在简单命令且原生工具可见时出现', () => 
   assert.equal(bashWrapperTip({ name: 'bash', arguments: { command: 'cat src/a.ts' }, toolSet: invisible }, agent), null)
 })
 
-test('收工原因：清晰目标先查验证/目标/收口，模糊目标只按自己的计划', () => {
-  const clearChange = { mode: 'clear', goalActive: false, intent: 'change' }
-  const clearGoal = { mode: 'clear', goalActive: true, intent: 'change' }
-  const vague = { mode: 'vague', hasPlan: false }
-  assert.equal(turnStopReason(clearChange, { toolCalls: 0 }), null)
-  assert.equal(turnStopReason(clearChange, { toolCalls: 1, doneUnverified: true }), 'done-unverified')
-  assert.equal(turnStopReason(clearGoal, { toolCalls: 1 }), 'goal-active')
-  assert.equal(turnStopReason(clearChange, { toolCalls: 1, hasWritten: true }), 'not-done')
-  assert.equal(turnStopReason(vague, { toolCalls: 2 }), null)
-  assert.equal(turnStopReason(vague, { toolCalls: 3 }), 'vague-no-plan')
-  assert.equal(turnStopReason({ ...vague, hasPlan: true }, { toolCalls: 1 }), 'own-plan')
-})
-
 /* ---------------- 双模式 ---------------- */
 
 test('模糊目标第一次工具调用先对齐，之后不重复', async () => {
@@ -226,13 +197,11 @@ test('模糊目标第一次工具调用先对齐，之后不重复', async () =>
   assert.equal(second.additionalContexts, undefined)
 })
 
-test('纯状态消息不触发模糊对齐，也不做收工拉回', async () => {
+test('纯状态消息不触发模糊对齐，也不做方向核对', async () => {
   const agent = makeAgent({ request: '已经重启了web' })
   const env = boot({ agent })
   const decision = await env.post(makeExec(agent))
   assert.equal(decision.additionalContexts, undefined)
-
-  await env.stopping()
   assert.equal(agent.steered.length, 0)
 })
 
@@ -258,7 +227,7 @@ test('模糊目标不检查只读不写，也不检查改出范围', async () =>
   assert.equal(agent.steered.length, 0)
 })
 
-test('清晰 + 要改动 + 连续只读：第一次核对，第二次汇报拉回', async () => {
+test('清晰 + 要改动 + 连续只读：第一次汇报核对一次，之后不再打扰', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent })
   for (let i = 0; i < 8; i += 1) await env.post(makeExec(agent))
@@ -270,11 +239,10 @@ test('清晰 + 要改动 + 连续只读：第一次核对，第二次汇报拉�
   await env.post(makeExec(agent))
   const second = await report(env, { phase: 'working', summary: '继续看' })
   assert.equal(second.additionalContexts, undefined)
-  assert.equal(agent.steered.length, 1)
-  assert.equal(agent.steered[0].source.kind, '方向纠偏')
+  assert.equal(agent.steered.length, 0)
 })
 
-test('清晰 + 点名路径：写入超出范围第一次核对，第二次拉回', async () => {
+test('清晰 + 点名路径：越界写入只核对一次，不再拉回', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent })
   await write(env, 'src/auth.ts')
@@ -285,8 +253,7 @@ test('清晰 + 点名路径：写入超出范围第一次核对，第二次拉�
 
   const second = await write(env, 'src/billing.ts')
   assert.equal(second.additionalContexts, undefined)
-  assert.equal(agent.steered.length, 1)
-  assert.equal(agent.steered[0].source.kind, '方向纠偏')
+  assert.equal(agent.steered.length, 0)
 })
 
 test('清晰模式下，新用户消息会切回清晰并重置模糊对齐', async () => {
@@ -302,7 +269,7 @@ test('清晰模式下，新用户消息会切回清晰并重置模糊对齐', as
 
 /* ---------------- 收工与验证 ---------------- */
 
-test('报了完成但没验证：先给工具提示，收工时再拉回', async () => {
+test('报了完成但没验证：给一次工具提示，不再收工拉回', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent })
   await write(env, 'src/auth.ts')
@@ -312,11 +279,7 @@ test('报了完成但没验证：先给工具提示，收工时再拉回', async
   assert.equal(done.additionalContexts[0].source.kind, '工具提示')
   const tip = done.additionalContexts[0].content[0].text
   assert.ok(tip.includes('自定义脚本') && tip.includes('忽略'), '提示要给出“已用自定义脚本核对可忽略”的逃生口')
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 1)
-  assert.equal(agent.steered[0].source.kind, '方向纠偏')
-  assert.ok(agent.steered[0].content[0].text.includes('自定义脚本'), '收工拉回文案同样给出逃生口')
+  assert.equal(agent.steered.length, 0)
 })
 
 test('汇报工具自身失败时，不重复使用上一次汇报', async () => {
@@ -330,7 +293,7 @@ test('汇报工具自身失败时，不重复使用上一次汇报', async () =>
   assert.equal(failed.additionalContexts, undefined)
 })
 
-test('写后跑过成功验证，报完成不再提示，也不拉回', async () => {
+test('写后跑过成功验证，报完成不再提示', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent })
   await write(env, 'src/auth.ts')
@@ -338,65 +301,27 @@ test('写后跑过成功验证，报完成不再提示，也不拉回', async ()
 
   const done = await report(env, { phase: 'done', summary: '修好了，测试通过' })
   assert.equal(done.additionalContexts, undefined)
-
-  await env.stopping()
   assert.equal(agent.steered.length, 0)
 })
 
-test('汇报里写明“手动验证”就不再提示，也不再收工拉回', async () => {
+test('汇报里写明“手动验证”就不再提示', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent })
   await write(env, 'src/auth.ts')
 
   const done = await report(env, { phase: 'done', summary: '已改好，手动验证：打开页面点登录' })
   assert.equal(done.additionalContexts, undefined)
-
-  await env.stopping()
   assert.equal(agent.steered.length, 0)
 })
 
-test('goal 还 active 就收工：拉回一次', async () => {
+test('不再注册收工监听：goal 还 active 就收工，也不会 steer', async () => {
   const goal = { phase: 'active', objective: '修复 src/auth.ts 的登录 500' }
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
   const env = boot({ agent, env: { goal } })
   await env.post(makeExec(agent))
   await report(env, { phase: 'working', summary: '继续修' })
 
-  await env.stopping()
-  assert.equal(agent.steered.length, 1)
-  assert.ok(agent.steered[0].content[0].text.includes('goal 还是 active'))
-})
-
-test('模糊 + 自己写过计划：收工按自己的计划拉回', async () => {
-  const goal = { phase: 'active', objective: '做一个好看的待办应用' }
-  const agent = makeAgent({ request: '帮我做个好看的待办应用' })
-  const env = boot({ agent, env: { goal } })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '先搭页面' })
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 1)
-  assert.ok(agent.steered[0].content[0].text.includes('计划'))
-})
-
-test('模糊 + 没有计划：收工只做一次轻核对', async () => {
-  const agent = makeAgent({ request: '帮我做个好看的待办应用' })
-  const env = boot({ agent })
-  for (let i = 0; i < 3; i += 1) await env.post(makeExec(agent))
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 1)
-  assert.equal(agent.steered[0].source.kind, '方向核对')
-})
-
-test('最后一句在问用户时，收工不打扰', async () => {
-  const goal = { phase: 'active', objective: '修复 src/auth.ts 的登录 500' }
-  const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500', assistant: '需要我继续吗？' })
-  const env = boot({ agent, env: { goal } })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '继续修' })
-
-  await env.stopping()
+  assert.equal(env.listeners.get('agent/turn-stopping'), undefined)
   assert.equal(agent.steered.length, 0)
 })
 
@@ -426,12 +351,11 @@ test('同一操作原样失败 3 次不重复提醒（交给基座 repeat-tool-r
 
 /* ---------------- 边界 ---------------- */
 
-test('子 agent 默认不做方向判断，也不收工拉回', async () => {
+test('子 agent 默认不做方向判断', async () => {
   const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500', header: { origin: 'subagent' } })
   const env = boot({ agent })
   const decision = await env.post(makeExec(agent))
   assert.equal(decision.additionalContexts, undefined)
-  await env.stopping()
   assert.equal(agent.steered.length, 0)
 })
 
@@ -442,65 +366,15 @@ test('PTC 内层调用不做方向判断', async () => {
   assert.equal(decision.additionalContexts, undefined)
 })
 
-test('plan mode 下收工不拉回', async () => {
-  const goal = { phase: 'active', objective: '修复 src/auth.ts 的登录 500' }
-  const agent = makeAgent({ request: '修复 src/auth.ts 的登录 500' })
-  const env = boot({ agent, env: { goal, planMode: true } })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '继续修' })
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 0)
-})
-
-test('planMode 服务不可见时，用 plan 投影判断计划模式，收工不拉回', async () => {
-  const agent = makeAgent({ request: '帮我做个好看的待办应用' })
-  const env = boot({
-    agent,
-    env: { planModeService: false, planView: { active: true, pending: false } },
-  })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '继续', next: '写方案' })
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 0)
-})
-
-test('工具主动结束回合（exit_plan_mode 被要求修改）后，收工不再拉回', async () => {
-  const agent = makeAgent({ request: '帮我做个好看的待办应用' })
-  const env = boot({ agent })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '继续', next: '写方案' })
-  await env.post(
-    makeExec(agent, { name: 'exit_plan_mode', arguments: { plan: '# 方案\n\n先做一件事。' } }),
-    { isError: false, concludesTurn: true },
-  )
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 0)
-})
-
-test('普通工具调用结束后，写下的计划没做收工仍会拉回（回归）', async () => {
-  const agent = makeAgent({ request: '帮我做个好看的待办应用' })
-  const env = boot({ agent })
-  await env.post(makeExec(agent))
-  await report(env, { phase: 'working', summary: '继续', next: '写方案' })
-
-  await env.stopping()
-  assert.equal(agent.steered.length, 1)
-  assert.equal(agent.steered[0].source.kind, '方向纠偏')
-})
-
-test('direction: false 时不注册收工监听，也不做方向核对', async () => {
+test('direction: false 时不做方向核对', async () => {
   const agent = makeAgent({ request: '帮我做个好看的待办应用' })
   const env = boot({ agent, config: { direction: false } })
-  assert.equal(env.listeners.get('agent/turn-stopping'), undefined)
   const decision = await env.post(makeExec(agent))
   assert.equal(decision.additionalContexts, undefined)
 })
 
 test('新配置 fail loud', () => {
-  assert.throws(() => boot({ config: { maxCorrections: -1 } }), /maxCorrections/)
+  assert.throws(() => boot({ config: { maxCorrections: 2 } }), /maxCorrections/)
   assert.throws(() => boot({ config: { noWriteLimit: 2 } }), /noWriteLimit/)
   assert.throws(() => boot({ config: { direction: 'yes' } }), /direction/)
   assert.throws(() => boot({ config: { coach: 1 } }), /coach/)
@@ -513,7 +387,6 @@ test('不访问 systemPrompt / llm 服务也能完整跑完', async () => {
   assert.equal(typeof env.ctx.llm, 'undefined')
   await env.post(makeExec(agent))
   await report(env, { phase: 'working', summary: '继续' })
-  await env.stopping()
 })
 
 /* ---------------- buildAnchor 直接契约 ---------------- */
