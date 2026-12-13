@@ -2,7 +2,7 @@
 
 一组面向 DSH（DeepSeek Harness）Web 端的本地插件，都是标准 **bundle** 形态：宿主半 `apply(ctx, config)`；其中多数还有浏览器半 `window.__ModuleLoader__.load(...)`，`dsh-compact-memory` 只有宿主半。通过 `dsh.bundle.patch` 插进 profile 的层叠配置。
 
-- 适用版本：DSH `>= 0.2.2-rc.1`（`dsh-mobile`、`dsh-penpot` 的要求；其余插件 `>= 0.2.1-rc.2`）
+- 适用版本：DSH `>= 0.2.2-rc.1`（`dsh-mobile`、`dsh-penpot` 的要求）；`dsh-resource-compat` 需要 `>= 0.3.0-rc.1`；其余插件 `>= 0.2.1-rc.2`）
 - 包形态：ESM npm 包，零/少运行时依赖
 - 安装方式：本地目录 `link:` 安装（改代码不必重装）
 
@@ -16,6 +16,7 @@
 | [`dsh-penpot`](dsh-penpot) | `dsh-penpot` | 0.1.1 | 本机 Penpot 管理 + MCP：独立端口 3300，用户手动登录，AI 生成可编辑海报与印刷稿；支持 Linux/macOS/Windows（DSH Desktop + Docker Desktop） |
 | [`dsh-progress`](dsh-progress) | `dsh-progress` | 0.3.3 | 让模型主动汇报进展：连续不汇报先软提醒、再拦下一次工具调用；双模式方向核对 + 工具提示（只提醒，不拉回，不调用 LLM）；纯状态消息不打扰；对话内进展卡片 + 状态条；跨工作区「进行中 / 待确认 / 刚完成」会话总览 |
 | [`dsh-remote-ssh`](dsh-remote-ssh) | `dsh-remote-ssh` | 0.1.0 | 每台服务器一个「远程 · 主机名」工作区，AI 用 `remote_exec` 在远端执行命令；密码/密钥登录、目录点选、指纹 TOFU、删除类命令先确认 |
+| [`dsh-resource-compat`](dsh-resource-compat) | `dsh-resource-compat` | 0.1.0 | 修华为浏览器（ArkWeb）把 `dsh-resource://` 的 host 解析成空串、导致侧栏预览全报「文件资源服务不可用」；纯客户端，探针命中才生效，桌面 Chrome 无行为变化 |
 | [`dsh-restart`](dsh-restart) | `dsh-restart` | 1.2.1 | 受控重启 dsh web：自动识别 systemd 单元 / 无 systemd 直接重启，HTTPS/具体网卡探测，阶段化进度与失败现场 |
 
 有 README 的插件在各自目录里给出配置、接口与排障说明；没有 README 的看 `package.json` 的 `description` 与 `locale/*.json` 的界面文案。
@@ -107,6 +108,7 @@ node "$DSH_HOME/skills/dsh-plugin-dev/scripts/check-bundle.mjs" .
 
 - `dsh-restart` 的 Windows 直接重启未验证；Linux（有/无 systemd）已实测，macOS 依赖 `lsof`/`ps` 尽力支持。
 - `dsh-https` 的登录鉴权是**单口令**访问控制：没有多用户、没有二次验证，只能靠"改密让全员下线"；开启后必须让 DSH 自己的监听只绑回环（`--host 127.0.0.1`），否则同机进程或另一个入口可以绕过闸门。
+- `dsh-resource-compat` 只在探针命中（浏览器把 `dsh-resource://` 的 host 解析成空串）时生效，依赖 `resources` 服务暴露 `record` / `providerOf` / `attach` / `records`；上游若改这些成员名，它会静默不生效（超时只打一条 `console.warn`）。上游自行修好后它自动退化为空操作。
 - 各插件以本地自用为主，浏览器半的视觉与交互多靠人工验证，未做自动化 UI 测试。
 
 ## 许可

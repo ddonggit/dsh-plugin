@@ -1,0 +1,44 @@
+{
+  "name": "dsh-resource-compat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "让 dsh-resource:// 的文件与计划预览在会丢弃非标准 scheme 主机的浏览器（华为浏览器 ArkWeb）里照常工作",
+  "main": "index.js",
+  "license": "MIT",
+  "scripts": {
+    "check": "node --check index.js && node --check client.js",
+    "test": "node --test test/shim.test.mjs",
+    "verify": "npm run check && npm test"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-resources"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.3.0-rc.1"
+  }
+}

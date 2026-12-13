@@ -1,0 +1,3 @@
+- insert:
+    - id: resource-compat
+      name: 'dsh-resource-compat'

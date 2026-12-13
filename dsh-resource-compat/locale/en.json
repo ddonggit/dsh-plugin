@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Resource protocol compatibility",
+    "description": "Keeps dsh-resource:// file and plan previews working in browsers that drop the host of a non-special URL scheme, such as Huawei Browser on HarmonyOS."
+  }
+}
